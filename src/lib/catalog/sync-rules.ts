@@ -127,10 +127,14 @@ export function decideSync(
 
   if (prevCost !== costIdr) changes.push(`modal ${prevCost ?? "?"} → ${costIdr}`);
 
+  // Review bila modal melonjak sejak sinkron terakhir, ATAU harga baru menyimpang dari harga
+  // yang sedang tampil. Syarat kedua menjaga penahanan harga tetap berlaku di sinkron
+  // berikutnya (saat modal tersimpan sudah sama dengan modal baru).
   if (
     status === "APPROVED" &&
     sellingPrice !== prev.sellingPrice &&
-    needsRepriceReview(prevCost, costIdr, ctx.config)
+    (needsRepriceReview(prevCost, costIdr, ctx.config) ||
+      needsRepriceReview(prev.sellingPrice, sellingPrice, ctx.config))
   ) {
     // Lonjakan > ambang: harga lama tetap tampil sampai admin menyetujui.
     pendingSellingPrice = sellingPrice;

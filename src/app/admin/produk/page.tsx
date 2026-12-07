@@ -1,0 +1,373 @@
+import { RefreshCw } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/account/app-shell";
+import { Pagination } from "@/components/catalog/pagination";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { can } from "@/lib/auth/permissions";
+import { requirePermission } from "@/lib/auth/session";
+import {
+  adminProductCounts,
+  lastSyncRun,
+  listAdminProducts,
+  parseAdminFilter,
+  type AdminFilter,
+} from "@/lib/catalog/admin-queries";
+import { formatDateTimeWib, formatRupiah } from "@/lib/format";
+import { getSupplierAdapter } from "@/lib/supplier/registry";
+import { cn } from "@/lib/utils";
+import { curateProductsAction, reviewPriceAction, syncNowAction } from "./actions";
+
+export const metadata: Metadata = { title: "Kurasi produk" };
+
+const TABS: Array<{ key: AdminFilter; label: string }> = [
+  { key: "DRAFT", label: "Menunggu kurasi" },
+  { key: "harga", label: "Review harga" },
+  { key: "APPROVED", label: "Aktif" },
+  { key: "INACTIVE", label: "Nonaktif" },
+  { key: "REJECTED", label: "Ditolak" },
+];
+
+const NOTICES: Record<string, { tone: "success" | "warning"; text: (n: number) => string }> = {
+  disetujui: { tone: "success", text: (n) => `${n} produk disetujui dan tampil di katalog.` },
+  sebagian: {
+    tone: "warning",
+    text: (n) =>
+      `${n} produk disetujui. Sebagian dilewati (sudah aktif, berubah, atau harga di bawah minimum).`,
+  },
+  ditolak: { tone: "success", text: (n) => `${n} produk ditolak.` },
+  dinonaktifkan: { tone: "success", text: (n) => `${n} produk dinonaktifkan.` },
+  "harga-disetujui": { tone: "success", text: () => "Harga baru disetujui." },
+  "harga-ditolak": {
+    tone: "success",
+    text: () => "Harga baru ditolak; produk dinonaktifkan dengan harga lama.",
+  },
+  kosong: { tone: "warning", text: () => "Pilih minimal satu produk." },
+  alasan: {
+    tone: "warning",
+    text: () => "Tulis alasan (minimal 3 karakter) untuk menolak atau menonaktifkan.",
+  },
+  "sinkron-selesai": { tone: "success", text: (n) => `Sinkronisasi selesai: ${n} item diproses.` },
+  "sinkron-lanjut": {
+    tone: "warning",
+    text: (n) => `${n} item diproses. Katalog supplier belum habis; tekan Sinkronkan lagi untuk melanjutkan.`,
+  },
+  "sinkron-gagal": { tone: "warning", text: () => "Sinkronisasi gagal. Detail tercatat di log." },
+  "tanpa-supplier": {
+    tone: "warning",
+    text: () => "Belum ada supplier yang terhubung. Adapter HStockPlus aktif setelah API key dipasang.",
+  },
+  gagal: { tone: "warning", text: () => "Aksi tidak bisa dijalankan. Muat ulang halaman dan coba lagi." },
+};
+
+export default function AdminProductsPage({ searchParams }: PageProps<"/admin/produk">) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <AdminProducts searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, "searchParams">) {
+  const user = await requirePermission("catalog.manage");
+  const sp = await searchParams;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const filter = parseAdminFilter(one(sp.status));
+  const q = one(sp.q)?.slice(0, 80);
+  const page = Number(one(sp.hal)) || 1;
+  const notice = NOTICES[one(sp.pesan) ?? ""];
+  const n = Number(one(sp.n)) || 0;
+
+  const [counts, result, lastRun] = await Promise.all([
+    adminProductCounts(),
+    listAdminProducts({ filter, q, page }),
+    lastSyncRun(),
+  ]);
+  const hasSupplier = getSupplierAdapter() !== null;
+  const canPrice = can(user.role, "pricing.manage");
+
+  const href = (over: { status?: AdminFilter; hal?: number }) => {
+    const p = new URLSearchParams();
+    p.set("status", over.status ?? filter);
+    if (q && !over.status) p.set("q", q);
+    if (over.hal && over.hal > 1) p.set("hal", String(over.hal));
+    return `/admin/produk?${p}`;
+  };
+  const back = href({ hal: page });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-h1">Kurasi produk</h1>
+          <p className="text-body text-muted-foreground">
+            Produk baru dari supplier masuk sebagai draft dan baru tampil setelah disetujui.
+          </p>
+        </div>
+        <form action={syncNowAction} className="flex flex-col items-end gap-1">
+          <input type="hidden" name="back" value={back} />
+          <Button type="submit" variant="outline" disabled={!hasSupplier}>
+            <RefreshCw aria-hidden="true" /> Sinkronkan sekarang
+          </Button>
+          <span className="text-caption text-muted-foreground">
+            {lastRun
+              ? `Terakhir: ${formatDateTimeWib(lastRun.startedAt)} · ${lastRun.status === "SUCCEEDED" ? "berhasil" : lastRun.status === "RUNNING" ? "berjalan" : "gagal"}`
+              : hasSupplier
+                ? "Belum pernah disinkronkan"
+                : "Supplier belum terhubung"}
+          </span>
+        </form>
+      </div>
+
+      {notice ? (
+        <Alert variant={notice.tone === "success" ? "success" : "warning"} role="status">
+          {notice.text(n)}
+        </Alert>
+      ) : null}
+
+      <nav aria-label="Status produk" className="-mx-4 overflow-x-auto px-4">
+        <ul className="flex gap-1 border-b border-border">
+          {TABS.map((t) => (
+            <li key={t.key}>
+              <Link
+                href={href({ status: t.key })}
+                aria-current={filter === t.key ? "page" : undefined}
+                className={cn(
+                  "inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-label",
+                  filter === t.key
+                    ? "border-primary text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t.label}
+                <span className="rounded-sm bg-secondary px-1.5 text-caption">{counts[t.key]}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <form action="/admin/produk" className="flex max-w-md gap-2" role="search">
+        <input type="hidden" name="status" value={filter} />
+        <label htmlFor="cari-admin" className="sr-only">
+          Cari nama produk atau ID supplier
+        </label>
+        <Input
+          id="cari-admin"
+          name="q"
+          defaultValue={q}
+          placeholder="Nama produk atau ID supplier"
+          maxLength={80}
+        />
+        <Button type="submit" variant="secondary">
+          Cari
+        </Button>
+      </form>
+
+      {result.items.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border bg-card px-4 py-10 text-center text-body text-muted-foreground">
+          Tidak ada produk di sini.
+        </p>
+      ) : filter === "harga" ? (
+        <PriceReviewTable items={result.items} back={back} canPrice={canPrice} />
+      ) : (
+        <CurationTable items={result.items} back={back} filter={filter} />
+      )}
+
+      <Pagination page={result.page} pageCount={result.pageCount} hrefFor={(p) => href({ hal: p })} />
+    </div>
+  );
+}
+
+type Item = Awaited<ReturnType<typeof listAdminProducts>>["items"][number];
+
+function costOf(item: Item) {
+  const sp = item.supplierProducts[0];
+  return sp?.costIdr ?? null;
+}
+
+function SupplierCell({ item }: { item: Item }) {
+  const sp = item.supplierProducts[0];
+  if (!sp) return <span className="text-muted-foreground">—</span>;
+  return (
+    <div className="flex flex-col">
+      <span className="font-mono text-kode">
+        {sp.supplier.code}:{sp.externalId}
+      </span>
+      <span className="text-caption text-muted-foreground">
+        {sp.supplierCurrency === "IDR"
+          ? formatRupiah(sp.costIdr ?? 0n)
+          : `${sp.supplierCurrency} ${sp.supplierPrice.toString()} ≈ ${sp.costIdr ? formatRupiah(sp.costIdr) : "?"}`}
+        {sp.isAvailable ? "" : " · stok habis"}
+      </span>
+    </div>
+  );
+}
+
+function CurationTable({ items, back, filter }: { items: Item[]; back: string; filter: AdminFilter }) {
+  return (
+    <form action={curateProductsAction} className="flex flex-col gap-4">
+      <input type="hidden" name="back" value={back} />
+      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+        <table className="w-full min-w-[760px] text-left text-body">
+          <caption className="sr-only">Daftar produk</caption>
+          <thead className="border-b border-border text-caption text-muted-foreground">
+            <tr>
+              <th scope="col" className="w-10 px-3 py-2">
+                <span className="sr-only">Pilih</span>
+              </th>
+              <th scope="col" className="px-3 py-2">
+                Produk
+              </th>
+              <th scope="col" className="px-3 py-2">
+                Supplier · modal
+              </th>
+              <th scope="col" className="px-3 py-2 text-right">
+                Harga jual
+              </th>
+              <th scope="col" className="px-3 py-2 text-right">
+                Margin
+              </th>
+              <th scope="col" className="px-3 py-2">
+                Catatan
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {items.map((item) => {
+              const cost = costOf(item);
+              return (
+                <tr key={item.id} className="align-top">
+                  <td className="px-3 py-3">
+                    <input
+                      type="checkbox"
+                      name="id"
+                      value={item.id}
+                      aria-label={`Pilih ${item.name}`}
+                      className="size-5 accent-primary"
+                    />
+                  </td>
+                  <td className="px-3 py-3">
+                    <div className="flex flex-col gap-0.5">
+                      {item.status === "APPROVED" ? (
+                        <Link
+                          href={`/produk/${item.slug}`}
+                          className="text-label hover:underline"
+                          target="_blank"
+                        >
+                          {item.name}
+                        </Link>
+                      ) : (
+                        <span className="text-label">{item.name}</span>
+                      )}
+                      <span className="text-caption text-muted-foreground">
+                        {item.category?.name ?? "Tanpa kategori"}
+                        {item.category?.isBlocked ? " (diblokir)" : ""}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3">
+                    <SupplierCell item={item} />
+                  </td>
+                  <td className="px-3 py-3 text-right tabular-nums">{formatRupiah(item.sellingPrice)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">
+                    {cost !== null ? formatRupiah(item.sellingPrice - cost) : "—"}
+                  </td>
+                  <td className="px-3 py-3 text-caption text-muted-foreground">
+                    {item.pendingSellingPrice ? (
+                      <Badge variant="warning">Harga baru {formatRupiah(item.pendingSellingPrice)}</Badge>
+                    ) : null}
+                    {item.reviewReason ? <p>{item.reviewReason}</p> : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <fieldset className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+        <legend className="px-1 text-label">Aksi untuk produk terpilih</legend>
+        <div className="flex flex-wrap items-end gap-3">
+          {filter !== "APPROVED" ? (
+            <Button type="submit" name="intent" value="approve">
+              Setujui
+            </Button>
+          ) : null}
+          <div className="flex min-w-64 flex-1 flex-col gap-1">
+            <label htmlFor="alasan" className="text-caption text-muted-foreground">
+              Alasan (wajib untuk menolak / menonaktifkan)
+            </label>
+            <Input id="alasan" name="reason" maxLength={300} placeholder="Mis. produk melanggar kebijakan" />
+          </div>
+          {filter !== "INACTIVE" ? (
+            <Button type="submit" name="intent" value="deactivate" variant="outline">
+              Nonaktifkan
+            </Button>
+          ) : null}
+          {filter !== "REJECTED" ? (
+            <Button type="submit" name="intent" value="reject" variant="destructive">
+              Tolak
+            </Button>
+          ) : null}
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+
+function PriceReviewTable({ items, back, canPrice }: { items: Item[]; back: string; canPrice: boolean }) {
+  return (
+    <ul className="flex flex-col gap-3">
+      {items.map((item) => {
+        const cost = costOf(item);
+        const next = item.pendingSellingPrice ?? item.sellingPrice;
+        const change =
+          item.sellingPrice > 0n ? Number(((next - item.sellingPrice) * 1000n) / item.sellingPrice) / 10 : 0;
+        return (
+          <li key={item.id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-label">{item.name}</span>
+                <SupplierCell item={item} />
+              </div>
+              <div className="text-right">
+                <p className="text-body tabular-nums">
+                  {formatRupiah(item.sellingPrice)} → <strong>{formatRupiah(next)}</strong>
+                </p>
+                <p className="text-caption text-muted-foreground">
+                  {change > 0 ? "+" : ""}
+                  {change}% · margin baru {cost !== null ? formatRupiah(next - cost) : "—"}
+                </p>
+              </div>
+            </div>
+            {canPrice ? (
+              <form action={reviewPriceAction} className="flex flex-wrap items-end gap-3">
+                <input type="hidden" name="back" value={back} />
+                <input type="hidden" name="id" value={item.id} />
+                <Button type="submit" name="intent" value="approve">
+                  Setujui harga baru
+                </Button>
+                <div className="flex min-w-56 flex-1 flex-col gap-1">
+                  <label htmlFor={`alasan-${item.id}`} className="text-caption text-muted-foreground">
+                    Alasan menolak
+                  </label>
+                  <Input id={`alasan-${item.id}`} name="reason" maxLength={300} />
+                </div>
+                <Button type="submit" name="intent" value="reject" variant="outline">
+                  Tolak &amp; nonaktifkan
+                </Button>
+              </form>
+            ) : (
+              <p className="text-caption text-muted-foreground">Butuh hak akses pengaturan harga.</p>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

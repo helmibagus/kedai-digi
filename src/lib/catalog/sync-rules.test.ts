@@ -79,6 +79,13 @@ describe("existing products", () => {
     expect(d.status).toBe("APPROVED");
   });
 
+  it("keeps holding the price on later syncs once the stored cost already matches", () => {
+    // Sinkron kedua setelah lonjakan: modal tersimpan = modal baru, harga tampil masih lama.
+    const d = decideSync(approved({}, 46_000n), { ...item, price: "46000" }, ctx);
+    expect(d.sellingPrice).toBe(46_000n);
+    expect(d.pendingSellingPrice).toBe(52_900n);
+  });
+
   it("held price that falls below the new floor deactivates the product", () => {
     const d = decideSync(approved(), { ...item, price: "60000" }, ctx);
     expect(d.status).toBe("INACTIVE");
