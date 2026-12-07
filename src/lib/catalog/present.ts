@@ -112,3 +112,12 @@ export function warrantyText(hours: number | null | undefined): string | null {
   const days = Math.floor(hours / 24);
   return hours % 24 === 0 ? `${days} hari` : `${days} hari ${hours % 24} jam`;
 }
+
+/**
+ * Judul + poin untuk ditampilkan: poin hasil AI/admin (highlights) bila ada, selain itu
+ * label yang dipecah dari nama supplier.
+ */
+export function presentProduct(p: { name: string; highlights?: string[] | null }): PresentedName {
+  const named = presentName(p.name);
+  return p.highlights?.length ? { title: named.title, tags: p.highlights } : named;
+}

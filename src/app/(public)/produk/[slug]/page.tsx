@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { publicSiteUrl } from "@/lib/brand";
 import { getLiveStock } from "@/lib/catalog/live-stock";
-import { presentCategory, presentName } from "@/lib/catalog/present";
+import { presentCategory, presentName, presentProduct } from "@/lib/catalog/present";
 import { getPublicProduct } from "@/lib/catalog/queries";
 import { plainSummary, sanitizeDescription } from "@/lib/catalog/rich-text";
 import { formatRupiah } from "@/lib/format";
@@ -69,7 +69,7 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
   const product = await getPublicProduct(slug);
   if (!product) notFound();
 
-  const { title, tags } = presentName(product.name);
+  const { title, tags } = presentProduct(product);
   const category = product.category ? presentCategory(product.category.name) : null;
   const delivery = DELIVERY[product.deliveryType];
   const instant = Boolean(product.estimatedTime?.toLowerCase().startsWith("instan"));

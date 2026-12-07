@@ -33,6 +33,7 @@ const cardSelect = {
   category: { select: { slug: true, name: true } },
   deliveryType: true,
   estimatedTime: true,
+  highlights: true,
   // Stok dari sinkron terakhir (supplier termurah yang tersedia).
   supplierProducts: {
     where: { isAvailable: true },

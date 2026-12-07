@@ -74,6 +74,7 @@ export async function listAdminProducts(params: {
         sellingPrice: true,
         pendingSellingPrice: true,
         reviewReason: true,
+        contentSource: true,
         updatedAt: true,
         category: { select: { name: true, isBlocked: true } },
         supplierProducts: {

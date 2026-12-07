@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { presentCategory, presentName, stockLabel } from "@/lib/catalog/present";
+import { presentCategory, presentProduct, stockLabel } from "@/lib/catalog/present";
 import type { ProductCardData } from "@/lib/catalog/queries";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -93,7 +93,7 @@ export function StockPill({ stock, className }: { stock: number | null | undefin
 }
 
 export function ProductCard({ product, priority }: { product: ProductCardData; priority?: boolean }) {
-  const { title, tags } = presentName(product.name);
+  const { title, tags } = presentProduct(product);
   const category = product.category ? presentCategory(product.category.name) : null;
   const stock = product.supplierProducts[0]?.stock;
   const instant = Boolean(product.estimatedTime?.toLowerCase().startsWith("instan"));

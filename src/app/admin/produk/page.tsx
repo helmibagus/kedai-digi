@@ -19,6 +19,9 @@ import {
   type AdminFilter,
 } from "@/lib/catalog/admin-queries";
 import { formatDateTimeWib, formatRupiah } from "@/lib/format";
+import { LocalizeAllButton } from "@/components/admin/localize-all-button";
+import { countPendingLocalization } from "@/lib/catalog/localize";
+import { presentName } from "@/lib/catalog/present";
 import { getSupplierAdapter } from "@/lib/supplier/registry";
 import { SupplierError, type SupplierAdapter } from "@/lib/supplier/types";
 import { cn } from "@/lib/utils";
@@ -97,10 +100,11 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
   const notice = NOTICES[one(sp.pesan) ?? ""];
   const n = Number(one(sp.n)) || 0;
 
-  const [counts, result, lastRun] = await Promise.all([
+  const [counts, result, lastRun, pendingLocalization] = await Promise.all([
     adminProductCounts(),
     listAdminProducts({ filter, q, page, sellableOnly: !showAll }),
     lastSyncRun(),
+    countPendingLocalization(),
   ]);
   const adapter = getSupplierAdapter();
   const hasSupplier = adapter !== null;
@@ -153,6 +157,21 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
           {notice.text(n)}
         </Alert>
       ) : null}
+
+      <section
+        aria-labelledby="terjemahan"
+        className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4"
+      >
+        <h2 id="terjemahan" className="text-h3">
+          Judul &amp; deskripsi Bahasa Indonesia
+        </h2>
+        <p className="max-w-3xl text-caption text-muted-foreground">
+          AI menulis ulang judul, poin &ldquo;Yang kamu dapat&rdquo;, dan deskripsi dari teks supplier (hanya
+          produk yang bisa dijual). Hasilnya bisa kamu edit per produk; suntingan manual tidak akan ditimpa.
+          Produk baru juga diterjemahkan otomatis setiap malam.
+        </p>
+        <LocalizeAllButton pending={pendingLocalization} />
+      </section>
 
       <nav aria-label="Status produk" className="-mx-4 overflow-x-auto px-4">
         <ul className="flex gap-1 border-b border-border">
@@ -245,6 +264,16 @@ async function supplierStatus(adapter: SupplierAdapter): Promise<{ ok: boolean; 
   }
 }
 
+const SOURCE_LABEL = { SUPPLIER: "Teks asli", AI: "AI", MANUAL: "Manual" } as const;
+
+function ContentBadge({ source }: { source: keyof typeof SOURCE_LABEL }) {
+  return (
+    <Badge variant={source === "SUPPLIER" ? "outline" : source === "AI" ? "success" : "accent"}>
+      {SOURCE_LABEL[source]}
+    </Badge>
+  );
+}
+
 type Item = Awaited<ReturnType<typeof listAdminProducts>>["items"][number];
 
 function costOf(item: Item) {
@@ -315,20 +344,18 @@ function CurationTable({ items, back, filter }: { items: Item[]; back: string; f
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex flex-col gap-0.5">
-                      {item.status === "APPROVED" ? (
-                        <Link
-                          href={`/produk/${item.slug}`}
-                          className="text-label hover:underline"
-                          target="_blank"
-                        >
-                          {item.name}
-                        </Link>
-                      ) : (
-                        <span className="text-label">{item.name}</span>
-                      )}
-                      <span className="text-caption text-muted-foreground">
+                      <Link href={`/admin/produk/${item.id}`} className="text-label hover:underline">
+                        {presentName(item.name).title}
+                      </Link>
+                      <span className="flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground">
+                        <ContentBadge source={item.contentSource} />
                         {item.category?.name ?? "Tanpa kategori"}
                         {item.category?.isBlocked ? " (diblokir)" : ""}
+                        {item.status === "APPROVED" ? (
+                          <Link href={`/produk/${item.slug}`} className="underline" target="_blank">
+                            Lihat di toko
+                          </Link>
+                        ) : null}
                       </span>
                     </div>
                   </td>
@@ -394,7 +421,9 @@ function PriceReviewTable({ items, back, canPrice }: { items: Item[]; back: stri
           <li key={item.id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex flex-col gap-0.5">
-                <span className="text-label">{item.name}</span>
+                <Link href={`/admin/produk/${item.id}`} className="text-label hover:underline">
+                  {presentName(item.name).title}
+                </Link>
                 <SupplierCell item={item} />
               </div>
               <div className="text-right">

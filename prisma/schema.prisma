@@ -73,6 +73,13 @@ enum PricingMode {
   CUSTOM
 }
 
+/// Asal judul/deskripsi produk yang tampil: teks supplier, hasil AI, atau suntingan admin.
+enum ContentSource {
+  SUPPLIER
+  AI
+  MANUAL
+}
+
 enum DeliveryType {
   CREDENTIAL
   CODE
@@ -388,6 +395,13 @@ model Product {
   reviewReason        String?
   /// Jumlah unit terjual (untuk "Produk populer"); diperbarui saat pesanan selesai.
   soldCount           Int           @default(0)
+  /// Asal konten tampil. Sinkron hanya menimpa nama/deskripsi bila SUPPLIER.
+  contentSource       ContentSource @default(SUPPLIER)
+  /// Poin "Yang kamu dapat" (Bahasa Indonesia), maks. 8.
+  highlights          String[]      @default([])
+  localizedAt         DateTime?     @db.Timestamptz(3)
+  /// contentHash supplier saat konten lokal dibuat; beda = konten supplier sudah berubah.
+  localizedFromHash   String?
   metaTitle           String?
   metaDescription     String?
   reviewedById        String?       @db.Uuid
@@ -405,6 +419,7 @@ model Product {
   @@index([categoryId, status])
   @@index([status, createdAt])
   @@index([status, soldCount])
+  @@index([contentSource])
 }
 
 model ProductVariant {
