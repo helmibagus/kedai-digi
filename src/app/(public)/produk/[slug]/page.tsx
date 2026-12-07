@@ -27,11 +27,15 @@ import { plainSummary, sanitizeDescription } from "@/lib/catalog/rich-text";
 import { formatRupiah } from "@/lib/format";
 
 const DELIVERY = {
-  CODE: { icon: Ticket, label: "Kode voucher", body: "Kode tampil di halaman pesanan dan dikirim ke email." },
+  CODE: {
+    icon: Ticket,
+    label: "Kode voucher",
+    body: "Kode tampil di halaman pesanan. Email hanya berisi link ke pesanan.",
+  },
   CREDENTIAL: {
     icon: KeyRound,
     label: "Data akun / login",
-    body: "Data login tampil di halaman pesanan (tersimpan terenkripsi) dan dikirim ke email.",
+    body: "Data login tampil di halaman pesanan (tersimpan terenkripsi). Email hanya berisi link, tanpa data akun.",
   },
   LINK: { icon: Link2, label: "Link aktivasi", body: "Link aktivasi tampil di halaman pesanan." },
   SERVICE: { icon: Wrench, label: "Layanan", body: "Diproses ke akun tujuan yang kamu isi saat checkout." },
