@@ -22,6 +22,8 @@ export interface SupplierAdapter {
   readonly code: string;
   readonly name: string;
   readonly baseUrl: string;
+  /** Mata uang harga katalog supplier (butuh kurs ke IDR bila bukan IDR). */
+  readonly currency: string;
   listCatalog(cursor: string | null): Promise<CatalogPage>;
   getBalance(): Promise<SupplierBalance>;
 }

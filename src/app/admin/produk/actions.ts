@@ -11,7 +11,10 @@ import {
   updateCategory,
 } from "@/lib/catalog/curation";
 import { revalidateCatalog } from "@/lib/catalog/revalidate";
+import { latestFxRate } from "@/lib/catalog/settings";
 import { syncCatalog } from "@/lib/catalog/sync";
+import { writeAuditLog } from "@/lib/audit";
+import { db } from "@/lib/db";
 import { getLogger } from "@/lib/observability/logger";
 import { getSupplierAdapter } from "@/lib/supplier/registry";
 
@@ -90,6 +93,10 @@ export async function syncNowAction(formData: FormData) {
   const back = backTo(formData, "/admin/produk");
   const adapter = getSupplierAdapter();
   if (!adapter) redirect(withNotice(back, "tanpa-supplier"));
+  // Tanpa kurs, semua item non-IDR akan dilewati sinkronisasi.
+  if (adapter.currency !== "IDR" && !(await latestFxRate(adapter.currency))) {
+    redirect(withNotice(back, "kurs-kosong"));
+  }
   try {
     const summary = await syncCatalog(adapter, { actorId: user.id, timeBudgetMs: 25_000 });
     revalidateCatalog({ immediate: true });
@@ -148,4 +155,40 @@ export async function updateCategoryAction(formData: FormData) {
   const ok = await updateCategory(id, patch, user.id);
   revalidateCatalog({ immediate: true });
   redirect(withNotice(back, ok ? "kategori-disimpan" : "gagal"));
+}
+
+/** Kurs USD→IDR untuk menghitung modal produk supplier (PRD 14). Disimpan sebagai riwayat. */
+const fxSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/\./g, "").replace(",", "."))
+  .pipe(z.string().regex(/^\d{4,6}(\.\d{1,2})?$/))
+  .refine((v) => Number(v) >= 5_000 && Number(v) <= 50_000);
+
+export async function setUsdRateAction(formData: FormData) {
+  const user = await requirePermissionOrThrow("pricing.manage");
+  const parsed = fxSchema.safeParse(formData.get("rate"));
+  if (!parsed.success) redirect("/admin/kategori?pesan=kurs-tidak-valid");
+  const previous = await latestFxRate("USD");
+  await db.$transaction(async (tx) => {
+    const row = await tx.exchangeRate.create({
+      data: {
+        baseCurrency: "USD",
+        quoteCurrency: "IDR",
+        rate: parsed.data,
+        source: "admin",
+        effectiveAt: new Date(),
+      },
+    });
+    await writeAuditLog({
+      tx,
+      actorId: user.id,
+      action: "pricing.fx.update",
+      entityType: "ExchangeRate",
+      entityId: row.id,
+      before: { USD_IDR: previous },
+      after: { USD_IDR: parsed.data },
+    });
+  });
+  redirect("/admin/kategori?pesan=kurs-disimpan");
 }

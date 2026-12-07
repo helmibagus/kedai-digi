@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requirePermission } from "@/lib/auth/session";
 import { listAdminCategories } from "@/lib/catalog/admin-queries";
-import { getPricingConfig } from "@/lib/catalog/settings";
+import { getPricingConfig, latestFxRate } from "@/lib/catalog/settings";
 import { formatRupiah } from "@/lib/format";
-import { updateCategoryAction } from "../produk/actions";
+import { setUsdRateAction, updateCategoryAction } from "../produk/actions";
 
 export const metadata: Metadata = { title: "Kategori & aturan harga" };
 
@@ -31,7 +31,11 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
   await requirePermission("pricing.manage");
   const sp = await searchParams;
   const pesan = Array.isArray(sp.pesan) ? sp.pesan[0] : sp.pesan;
-  const [categories, config] = await Promise.all([listAdminCategories(), getPricingConfig()]);
+  const [categories, config, usdRate] = await Promise.all([
+    listAdminCategories(),
+    getPricingConfig(),
+    latestFxRate("USD"),
+  ]);
   const globalRule =
     config.defaultRule.mode === "PERCENT"
       ? `markup ${bpsToPercent(config.defaultRule.value)}%`
@@ -48,7 +52,15 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
         </p>
       </div>
 
-      {pesan === "kategori-disimpan" ? (
+      {pesan === "kurs-disimpan" ? (
+        <Alert variant="success" role="status">
+          Kurs disimpan. Harga baru berlaku pada sinkronisasi berikutnya.
+        </Alert>
+      ) : pesan === "kurs-tidak-valid" ? (
+        <Alert variant="warning" role="status">
+          Kurs tidak valid. Isi angka antara 5.000 dan 50.000, mis. 16250.
+        </Alert>
+      ) : pesan === "kategori-disimpan" ? (
         <Alert variant="success" role="status">
           Kategori disimpan.
         </Alert>
@@ -62,6 +74,39 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
           Perubahan tidak bisa disimpan. Muat ulang halaman dan coba lagi.
         </Alert>
       ) : null}
+
+      <section aria-labelledby="kurs" className="rounded-lg border border-border bg-card p-4">
+        <form action={setUsdRateAction} className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 id="kurs" className="text-h3">
+              Kurs USD → IDR
+            </h2>
+            <p className="max-w-xl text-caption text-muted-foreground">
+              Harga HStockPlus dalam USD. Modal dihitung dengan kurs ini ditambah buffer{" "}
+              {bpsToPercent(config.fxBufferBps)}%.{" "}
+              {usdRate
+                ? `Kurs aktif: Rp${Number(usdRate).toLocaleString("id-ID")}.`
+                : "Belum ada kurs — sinkronisasi tidak bisa jalan."}
+            </p>
+          </div>
+          <div className="flex w-40 flex-col gap-1">
+            <label htmlFor="kurs-usd" className="text-caption text-muted-foreground">
+              1 USD = Rp
+            </label>
+            <Input
+              id="kurs-usd"
+              name="rate"
+              inputMode="decimal"
+              required
+              maxLength={12}
+              defaultValue={usdRate ? String(Math.round(Number(usdRate))) : ""}
+            />
+          </div>
+          <Button type="submit" variant="secondary">
+            Simpan kurs
+          </Button>
+        </form>
+      </section>
 
       {categories.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border bg-card px-4 py-10 text-center text-body text-muted-foreground">

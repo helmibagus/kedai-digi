@@ -19,10 +19,14 @@ import {
 } from "@/lib/catalog/admin-queries";
 import { formatDateTimeWib, formatRupiah } from "@/lib/format";
 import { getSupplierAdapter } from "@/lib/supplier/registry";
+import { SupplierError, type SupplierAdapter } from "@/lib/supplier/types";
 import { cn } from "@/lib/utils";
 import { curateProductsAction, reviewPriceAction, syncNowAction } from "./actions";
 
 export const metadata: Metadata = { title: "Kurasi produk" };
+
+// Sinkronisasi manual berjalan sebagai Server Action di halaman ini.
+export const maxDuration = 60;
 
 const TABS: Array<{ key: AdminFilter; label: string }> = [
   { key: "DRAFT", label: "Menunggu kurasi" },
@@ -57,6 +61,10 @@ const NOTICES: Record<string, { tone: "success" | "warning"; text: (n: number) =
     text: (n) => `${n} item diproses. Katalog supplier belum habis; tekan Sinkronkan lagi untuk melanjutkan.`,
   },
   "sinkron-gagal": { tone: "warning", text: () => "Sinkronisasi gagal. Detail tercatat di log." },
+  "kurs-kosong": {
+    tone: "warning",
+    text: () => "Isi kurs USD→IDR dulu di halaman Kategori & harga; harga supplier dalam USD.",
+  },
   "tanpa-supplier": {
     tone: "warning",
     text: () => "Belum ada supplier yang terhubung. Adapter HStockPlus aktif setelah API key dipasang.",
@@ -87,7 +95,9 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
     listAdminProducts({ filter, q, page }),
     lastSyncRun(),
   ]);
-  const hasSupplier = getSupplierAdapter() !== null;
+  const adapter = getSupplierAdapter();
+  const hasSupplier = adapter !== null;
+  const connection = adapter ? await supplierStatus(adapter) : null;
   const canPrice = can(user.role, "pricing.manage");
 
   const href = (over: { status?: AdminFilter; hal?: number }) => {
@@ -113,6 +123,13 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
           <Button type="submit" variant="outline" disabled={!hasSupplier}>
             <RefreshCw aria-hidden="true" /> Sinkronkan sekarang
           </Button>
+          {connection ? (
+            <span
+              className={cn("text-caption", connection.ok ? "text-muted-foreground" : "text-destructive")}
+            >
+              {connection.text}
+            </span>
+          ) : null}
           <span className="text-caption text-muted-foreground">
             {lastRun
               ? `Terakhir: ${formatDateTimeWib(lastRun.startedAt)} · ${lastRun.status === "SUCCEEDED" ? "berhasil" : lastRun.status === "RUNNING" ? "berjalan" : "gagal"}`
@@ -181,6 +198,17 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
       <Pagination page={result.page} pageCount={result.pageCount} hrefFor={(p) => href({ hal: p })} />
     </div>
   );
+}
+
+/** Cek koneksi supplier lewat saldo (endpoint balance tidak dibatasi laju). */
+async function supplierStatus(adapter: SupplierAdapter): Promise<{ ok: boolean; text: string }> {
+  try {
+    const b = await adapter.getBalance();
+    return { ok: true, text: `${adapter.name} terhubung · saldo ${b.currency} ${b.amount}` };
+  } catch (error) {
+    const reason = error instanceof SupplierError ? error.message : "gagal terhubung";
+    return { ok: false, text: `${adapter.name} tidak terhubung: ${reason}` };
+  }
 }
 
 type Item = Awaited<ReturnType<typeof listAdminProducts>>["items"][number];

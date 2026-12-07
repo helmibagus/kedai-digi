@@ -120,6 +120,7 @@ export const MOCK_CATALOG: SupplierCatalogItem[] = [
 
 export class MockSupplierAdapter implements SupplierAdapter {
   readonly code = "mock";
+  readonly currency = "IDR";
   readonly name = "Supplier Tiruan (development)";
   readonly baseUrl = "mock://supplier";
 
