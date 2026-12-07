@@ -52,7 +52,7 @@ let cached: Env | undefined;
 
 export function env(): Env {
   if (cached) return cached;
-  const parsed = schema.safeParse(process.env);
+  const parsed = schema.safeParse({ ...process.env, APP_URL: resolveAppUrl(process.env) });
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
     throw new Error(`Environment variable tidak valid:\n${issues}`);
@@ -65,6 +65,18 @@ export function env(): Env {
   }
   cached = parsed.data;
   return cached;
+}
+
+/**
+ * URL publik aplikasi. APP_URL eksplisit selalu menang; jika kosong di Vercel, pakai URL
+ * production project atau URL branch Preview, sehingga link di email mengarah ke deployment
+ * yang benar.
+ */
+export function resolveAppUrl(e: Record<string, string | undefined>): string | undefined {
+  if (e.APP_URL) return e.APP_URL;
+  const host =
+    e.VERCEL_ENV === "production" ? e.VERCEL_PROJECT_PRODUCTION_URL : (e.VERCEL_BRANCH_URL ?? e.VERCEL_URL);
+  return host ? `https://${host}` : undefined;
 }
 
 /** Hanya untuk test. */

@@ -92,8 +92,10 @@ public/brand/              Logo resmi dari design system Kedai Digi
 ## Database & migrasi
 
 Migrasi ada di `prisma/migrations` dan sudah diterapkan ke Supabase project `kedai-digi`. Di Vercel,
-`vercel-build` menjalankan `prisma migrate deploy` sebelum build. **Pastikan `DIRECT_URL` di Preview
-menunjuk ke database preview, bukan production** (PRD §13). `prisma db push` tidak boleh dipakai di production.
+`vercel-build` (`scripts/vercel-build.sh`) menjalankan `prisma migrate deploy` sebelum build: wajib di
+Production, dan di Preview hanya jika `DIRECT_URL` diset. **`DIRECT_URL` di Preview harus menunjuk ke
+database preview, bukan production** (PRD §13). `APP_URL` boleh dikosongkan di Vercel; nilainya diambil
+dari URL deployment. `prisma db push` tidak boleh dipakai di production.
 
 ## Branding
 

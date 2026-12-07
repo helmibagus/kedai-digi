@@ -20,7 +20,7 @@
     "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "keys:generate": "node scripts/generate-keys.mjs",
     "admin:create": "tsx scripts/create-super-admin.mts",
-    "vercel-build": "prisma generate && prisma migrate deploy && next build"
+    "vercel-build": "bash scripts/vercel-build.sh"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { publicSiteUrl } from "@/lib/brand";
 import "./globals.css";
 
 // Font di-host sendiri (OFL) — tidak memanggil Google Fonts saat build maupun runtime.
@@ -18,7 +19,7 @@ const jetbrains = localFont({
   display: "swap",
 });
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+const appUrl = publicSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
