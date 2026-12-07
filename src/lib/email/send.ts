@@ -43,6 +43,8 @@ export async function sendEmail<T extends EmailTemplateName>(params: {
 
     let providerMessageId: string | undefined;
     if (EMAIL_PROVIDER === "resend") {
+      // Tanpa API key hanya email yang gagal (status FAILED), aplikasi lain tetap berjalan.
+      if (!RESEND_API_KEY) throw new Error("RESEND_API_KEY belum diset");
       resend ??= new Resend(RESEND_API_KEY);
       const res = await resend.emails.send(
         {

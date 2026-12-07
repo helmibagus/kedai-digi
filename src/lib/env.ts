@@ -57,9 +57,6 @@ export function env(): Env {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
     throw new Error(`Environment variable tidak valid:\n${issues}`);
   }
-  if (parsed.data.EMAIL_PROVIDER === "resend" && !parsed.data.RESEND_API_KEY) {
-    throw new Error("RESEND_API_KEY wajib diisi jika EMAIL_PROVIDER=resend");
-  }
   if (parsed.data.APP_ENV === "production" && parsed.data.EMAIL_PROVIDER === "console") {
     throw new Error("EMAIL_PROVIDER=console tidak boleh dipakai di production");
   }
