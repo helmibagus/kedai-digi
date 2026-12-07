@@ -6,7 +6,7 @@ import { getLogger } from "@/lib/observability/logger";
 import type { SupplierAdapter } from "@/lib/supplier/types";
 import type { PricingRule } from "./pricing";
 import { getPricingConfig, latestFxRate } from "./settings";
-import { cleanText, warrantyText } from "./present";
+import { cleanText } from "./present";
 import { decideSync, slugify, type SupplierCatalogItem } from "./sync-rules";
 
 const log = getLogger({ module: "catalog-sync" });
@@ -208,17 +208,13 @@ async function syncItem(
   const displayName = (cleanText(item.name) || item.name).slice(0, 300);
   const minQty = Math.max(1, item.minQty ?? 1);
   const maxQty = Math.max(minQty, item.maxQty ?? minQty);
-  // Data pengiriman & garansi berasal dari supplier, jadi selalu mengikuti sinkron terakhir.
+  // Data pengiriman berasal dari supplier, jadi selalu mengikuti sinkron terakhir.
+  // Garansi supplier TIDAK diteruskan: Kedai Digi menjual semua produk tanpa garansi
+  // (kebijakan toko), karena sebagai reseller kami tidak bisa menjamin janji supplier.
   const supplierFacts = {
     ...(item.deliveryType ? { deliveryType: item.deliveryType } : {}),
-    ...(item.warrantyHours !== undefined
-      ? {
-          warrantyDays: Math.floor((item.warrantyHours ?? 0) / 24),
-          warrantyTerms: item.warrantyHours
-            ? `Garansi ${warrantyText(item.warrantyHours)} sejak data dikirim. Laporkan lewat halaman pesanan bila data tidak bisa dipakai.`
-            : null,
-        }
-      : {}),
+    warrantyDays: 0,
+    warrantyTerms: null,
     ...(item.instant !== undefined
       ? { estimatedTime: item.instant ? "Instan, otomatis setelah pembayaran" : null }
       : {}),
