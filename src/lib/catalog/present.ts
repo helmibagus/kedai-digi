@@ -87,11 +87,18 @@ export function presentName(raw: string): PresentedName {
   return { title, tags };
 }
 
-/** "Accounts-Instagram" → "Instagram"; "Email-Outlook" → "Outlook". Nama lain apa adanya. */
+/**
+ * Nama kategori supplier berformat "Kelompok-Merek" ("Accounts-Instagram",
+ * "Proxy Services-Residential Proxies") → bagian mereknya saja. "Others" menjadi
+ * "<kelompok> lainnya". Nama tanpa pola itu dikembalikan apa adanya.
+ */
 export function presentCategory(name: string): string {
   const cleaned = cleanText(name);
-  const m = /^(?:accounts?|email|dating accounts?|akun)\s*[-–:]\s*(.+)$/i.exec(cleaned);
-  return m ? m[1]!.trim() : cleaned;
+  const m = /^([^-]{2,40}?)\s*-\s*(.+)$/.exec(cleaned);
+  if (!m) return cleaned;
+  const [, group, rest] = m as unknown as [string, string, string];
+  if (/^others?$/i.test(rest.trim())) return `${group.trim()} lainnya`;
+  return rest.trim();
 }
 
 export type StockTone = "ok" | "low" | "out" | "unknown";

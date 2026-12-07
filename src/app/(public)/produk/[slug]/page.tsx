@@ -13,7 +13,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ComponentType } from "react";
-import { CategoryIcon, StockPill } from "@/components/catalog/product-card";
+import { StockPill } from "@/components/catalog/product-card";
+import { ProductLogo } from "@/components/catalog/product-logo";
 import { Breadcrumbs, Storefront } from "@/components/catalog/storefront";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -111,12 +112,7 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
       <Breadcrumbs items={crumbs} />
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="flex size-10 items-center justify-center rounded-md bg-secondary text-primary [&_svg]:size-5"
-          >
-            <CategoryIcon label={product.category?.name ?? product.name} />
-          </span>
+          <ProductLogo category={product.category?.name} name={product.name} size="lg" />
           {product.category ? (
             <Link
               href={`/kategori/${product.category.slug}`}

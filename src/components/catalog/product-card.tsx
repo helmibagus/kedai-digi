@@ -11,6 +11,7 @@ import {
   Zap,
 } from "lucide-react";
 import Link from "next/link";
+import { ProductLogo } from "@/components/catalog/product-logo";
 import { Badge } from "@/components/ui/badge";
 import { presentCategory, presentProduct, stockLabel } from "@/lib/catalog/present";
 import type { ProductCardData } from "@/lib/catalog/queries";
@@ -112,24 +113,21 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
           className="aspect-[16/9]"
         />
       ) : null}
-      <div className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center rounded-md bg-secondary text-primary sm:size-9 [&_svg]:size-4 sm:[&_svg]:size-5"
-        >
-          <CategoryIcon label={product.category?.name ?? product.name} />
-        </span>
-        <span className="min-w-0 flex-1 truncate text-caption text-muted-foreground">
-          {category ?? "Produk digital"}
-        </span>
-        {product.isFeatured ? (
-          <Badge variant="accent">Terlaris</Badge>
-        ) : instant ? (
-          <Badge variant="success" className="gap-1 px-1.5 sm:px-2" title="Pengiriman otomatis">
-            <Zap aria-hidden="true" className="size-3" />
-            <span className="sr-only sm:not-sr-only">Otomatis</span>
-          </Badge>
-        ) : null}
+      <div className="flex items-center gap-3">
+        <ProductLogo category={product.category?.name} name={product.name} size="md" />
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+          <span className="w-full truncate text-caption text-muted-foreground">
+            {category ?? "Produk digital"}
+          </span>
+          {product.isFeatured ? (
+            <Badge variant="accent">Terlaris</Badge>
+          ) : instant ? (
+            <Badge variant="success" className="gap-1" title="Pengiriman otomatis">
+              <Zap aria-hidden="true" className="size-3" />
+              Otomatis
+            </Badge>
+          ) : null}
+        </div>
       </div>
       <h3 className="line-clamp-2 text-label text-foreground group-hover:text-primary">{title}</h3>
       {tags.length ? (

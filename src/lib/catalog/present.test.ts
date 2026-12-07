@@ -51,6 +51,10 @@ describe("presentCategory / stockLabel / warrantyText", () => {
     expect(presentCategory("Email-Outlook")).toBe("Outlook");
     expect(presentCategory("Dating Accounts-Loveplanet")).toBe("Loveplanet");
     expect(presentCategory("Top Up Game")).toBe("Top Up Game");
+    expect(presentCategory("Proxy Services-Residential Proxies")).toBe("Residential Proxies");
+    expect(presentCategory("Ad & Marketing Accounts-TikTok Ads")).toBe("TikTok Ads");
+    expect(presentCategory("Accounts-Others")).toBe("Accounts lainnya");
+    expect(presentCategory("Email-Mail.Ru")).toBe("Mail.Ru");
   });
 
   it("labels stock levels", () => {
