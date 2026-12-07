@@ -19,3 +19,24 @@ export function runtimeDatabaseUrl(e: Env = process.env): string | undefined {
 export function migrationDatabaseUrl(e: Env = process.env): string | undefined {
   return first(e.DIRECT_URL, e.POSTGRES_URL_NON_POOLING, e.DATABASE_URL);
 }
+
+/**
+ * Konfigurasi driver `pg` untuk Prisma adapter.
+ *
+ * Sertifikat server Supabase ditandatangani CA milik Supabase (bukan CA publik), sehingga
+ * `sslmode=require` (yang di `pg` berarti verify-full) gagal dengan "self-signed certificate".
+ * Solusi aman: verifikasi dengan CA Supabase dari env DATABASE_CA_CERT (PEM), BUKAN mematikan
+ * verifikasi. `sslmode` di URL dihapus karena di `pg` nilai dari URL menimpa opsi `ssl`.
+ */
+export function pgPoolConfig(
+  connectionString: string,
+  caCert: string | undefined = process.env.DATABASE_CA_CERT,
+): { connectionString: string; ssl?: { ca: string; rejectUnauthorized: true } } {
+  const ca = caCert?.replace(/\\n/g, "\n").trim();
+  if (!ca) return { connectionString };
+  const url = new URL(connectionString);
+  for (const key of ["sslmode", "sslrootcert", "sslcert", "sslkey", "uselibpqcompat"]) {
+    url.searchParams.delete(key);
+  }
+  return { connectionString: url.toString(), ssl: { ca, rejectUnauthorized: true } };
+}

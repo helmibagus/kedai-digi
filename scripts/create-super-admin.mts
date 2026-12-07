@@ -10,7 +10,7 @@ import "dotenv/config";
 import { createHmac, randomBytes } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { runtimeDatabaseUrl } from "../src/lib/database-url";
+import { pgPoolConfig, runtimeDatabaseUrl } from "../src/lib/database-url";
 
 function arg(name: string): string | undefined {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -31,7 +31,7 @@ if (!DATABASE_URL || !HASH_PEPPER || !APP_URL) {
   process.exit(1);
 }
 
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) });
+const db = new PrismaClient({ adapter: new PrismaPg(pgPoolConfig(DATABASE_URL)) });
 
 try {
   const existing = await db.user.findUnique({ where: { email } });

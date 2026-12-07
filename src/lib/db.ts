@@ -1,6 +1,7 @@
 import "server-only";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { pgPoolConfig } from "@/lib/database-url";
 import { env } from "@/lib/env";
 
 /**
@@ -14,7 +15,7 @@ const globalForPrisma = globalThis as unknown as { __kdPrisma?: PrismaClient };
 
 function getClient(): PrismaClient {
   if (!globalForPrisma.__kdPrisma) {
-    const adapter = new PrismaPg({ connectionString: env().DATABASE_URL });
+    const adapter = new PrismaPg(pgPoolConfig(env().DATABASE_URL));
     globalForPrisma.__kdPrisma = new PrismaClient({
       adapter,
       log: env().NODE_ENV === "development" ? ["warn", "error"] : ["error"],
