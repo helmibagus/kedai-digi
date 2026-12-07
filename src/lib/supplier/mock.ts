@@ -136,6 +136,12 @@ export class MockSupplierAdapter implements SupplierAdapter {
     return { items, nextCursor: next < this.catalog.length ? String(next) : null };
   }
 
+  async getStock(externalId: string) {
+    const item = this.catalog.find((i) => i.externalId === externalId);
+    const stock = item?.stock ?? 0;
+    return { stock, available: Boolean(item?.available) && stock > 0 };
+  }
+
   async getBalance(): Promise<SupplierBalance> {
     return { amount: "1250000", currency: "IDR" };
   }

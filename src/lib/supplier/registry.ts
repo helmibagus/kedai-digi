@@ -51,3 +51,9 @@ export function getSupplierAdapter(opts: { requestId?: string } = {}): SupplierA
   if (e.APP_ENV === "development") return new MockSupplierAdapter();
   return null;
 }
+
+/** Adapter untuk kode supplier tertentu (mis. dari SupplierProduct), atau null. */
+export function getSupplierAdapterByCode(code: string): SupplierAdapter | null {
+  const adapter = getSupplierAdapter();
+  return adapter?.code === code ? adapter : null;
+}

@@ -9,6 +9,7 @@ import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
+import { presentCategory } from "@/lib/catalog/present";
 import { getHomeSections } from "@/lib/catalog/queries";
 
 /**
@@ -153,7 +154,7 @@ async function HomeCatalog() {
                   href={`/kategori/${c.slug}`}
                   className="flex h-full flex-col gap-1 rounded-lg border border-border bg-card p-4 hover:border-primary"
                 >
-                  <span className="text-label">{c.name}</span>
+                  <span className="text-label">{presentCategory(c.name)}</span>
                   <span className="text-caption text-muted-foreground">{c.productCount} produk</span>
                 </Link>
               </li>

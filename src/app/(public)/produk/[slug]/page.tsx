@@ -1,28 +1,37 @@
-import { Clock, KeyRound, Link2, ShieldCheck, Ticket, Wrench } from "lucide-react";
+import {
+  CircleCheck,
+  Clock,
+  KeyRound,
+  Link2,
+  PackageCheck,
+  ShieldCheck,
+  Ticket,
+  Wrench,
+  Zap,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
-import { ProductThumb } from "@/components/catalog/product-card";
+import { Suspense, type ComponentType } from "react";
+import { CategoryIcon, StockPill } from "@/components/catalog/product-card";
 import { Breadcrumbs, Storefront } from "@/components/catalog/storefront";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { publicSiteUrl } from "@/lib/brand";
+import { getLiveStock } from "@/lib/catalog/live-stock";
+import { presentCategory, presentName } from "@/lib/catalog/present";
 import { getPublicProduct } from "@/lib/catalog/queries";
+import { plainSummary, sanitizeDescription } from "@/lib/catalog/rich-text";
 import { formatRupiah } from "@/lib/format";
 
 const DELIVERY = {
-  CODE: {
-    icon: Ticket,
-    label: "Kode voucher",
-    body: "Kode dikirim ke halaman pesanan dan email setelah pembayaran.",
-  },
+  CODE: { icon: Ticket, label: "Kode voucher", body: "Kode tampil di halaman pesanan dan dikirim ke email." },
   CREDENTIAL: {
     icon: KeyRound,
-    label: "Akun / kredensial",
-    body: "Detail akun dikirim terenkripsi ke halaman pesanan.",
+    label: "Data akun / login",
+    body: "Data login tampil di halaman pesanan (tersimpan terenkripsi) dan dikirim ke email.",
   },
-  LINK: { icon: Link2, label: "Link aktivasi", body: "Link aktivasi dikirim ke halaman pesanan." },
+  LINK: { icon: Link2, label: "Link aktivasi", body: "Link aktivasi tampil di halaman pesanan." },
   SERVICE: { icon: Wrench, label: "Layanan", body: "Diproses ke akun tujuan yang kamu isi saat checkout." },
 } as const;
 
@@ -30,14 +39,16 @@ export async function generateMetadata({ params }: PageProps<"/produk/[slug]">):
   const { slug } = await params;
   const product = await getPublicProduct(slug);
   if (!product) return { title: "Produk tidak ditemukan", robots: { index: false } };
+  const { title } = presentName(product.name);
   const description =
     product.metaDescription ??
-    `${product.name} harga ${formatRupiah(product.sellingPrice)}. Bayar pakai QRIS, diproses otomatis di Kedai Digi.`;
+    (plainSummary(product.description, 120) ||
+      `${title} harga ${formatRupiah(product.sellingPrice)}. Bayar pakai QRIS, diproses otomatis di Kedai Digi.`);
   return {
-    title: product.metaTitle ?? `${product.name} — ${formatRupiah(product.sellingPrice)}`,
+    title: product.metaTitle ?? `${title} — ${formatRupiah(product.sellingPrice)}`,
     description,
     alternates: { canonical: `/produk/${product.slug}` },
-    openGraph: { title: product.name, description, type: "website" },
+    openGraph: { title, description, type: "website" },
   };
 }
 
@@ -58,22 +69,29 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
   const product = await getPublicProduct(slug);
   if (!product) notFound();
 
+  const { title, tags } = presentName(product.name);
+  const category = product.category ? presentCategory(product.category.name) : null;
   const delivery = DELIVERY[product.deliveryType];
+  const instant = Boolean(product.estimatedTime?.toLowerCase().startsWith("instan"));
+  const source = product.supplierProducts[0] ?? null;
+  const descriptionHtml = sanitizeDescription(product.description);
   const url = `${publicSiteUrl()}/produk/${product.slug}`;
+  const [warrantyHead, ...warrantyRest] = (product.warrantyTerms ?? "").split(". ");
+
   // Structured data Product + Offer (PRD 17). `<` di-escape agar aman di dalam <script>.
   const jsonLd = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "Product",
-    name: product.name,
-    description: product.description ?? undefined,
-    category: product.category?.name,
+    name: title,
+    description: plainSummary(product.description, 300) || undefined,
+    category: category ?? undefined,
     url,
     brand: { "@type": "Brand", name: "Kedai Digi" },
     offers: {
       "@type": "Offer",
       price: product.sellingPrice.toString(),
       priceCurrency: "IDR",
-      availability: "https://schema.org/InStock",
+      availability: (source?.stock ?? 1) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url,
     },
   }).replace(/</g, "\\u003c");
@@ -81,32 +99,83 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
   const crumbs = [
     { href: "/", label: "Beranda" },
     { href: "/produk", label: "Produk" },
-    ...(product.category
-      ? [{ href: `/kategori/${product.category.slug}`, label: product.category.name }]
+    ...(product.category && category
+      ? [{ href: `/kategori/${product.category.slug}`, label: category }]
       : []),
-    { label: product.name },
+    { label: title },
   ];
 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <Breadcrumbs items={crumbs} />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="flex flex-col gap-6">
-          <ProductThumb
-            name={product.name}
-            category={product.category?.name}
-            imageUrl={product.imageUrl}
-            className="aspect-[16/9]"
-          />
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="flex size-10 items-center justify-center rounded-md bg-secondary text-primary [&_svg]:size-5"
+          >
+            <CategoryIcon label={product.category?.name ?? product.name} />
+          </span>
+          {product.category ? (
+            <Link
+              href={`/kategori/${product.category.slug}`}
+              className="text-label text-primary hover:underline"
+            >
+              {category}
+            </Link>
+          ) : null}
+          {instant ? (
+            <Badge variant="success" className="gap-1">
+              <Zap aria-hidden="true" className="size-3" />
+              Pengiriman otomatis
+            </Badge>
+          ) : null}
+          {product.isFeatured ? <Badge variant="accent">Terlaris</Badge> : null}
+        </div>
+        <h1 className="text-h1">{title}</h1>
+      </div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
+        {/* Di HP panel harga tampil tepat setelah judul; di desktop menempel di kanan. */}
+        <div className="order-2 flex flex-col gap-6 lg:order-1">
+          {tags.length ? (
+            <section aria-labelledby="poin" className="rounded-lg border border-border bg-card p-5">
+              <h2 id="poin" className="text-h3">
+                Yang kamu dapat
+              </h2>
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                {tags.map((t) => (
+                  <li key={t} className="flex gap-2 text-body">
+                    <CircleCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+                    <span>{t}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           <section aria-labelledby="deskripsi" className="flex flex-col gap-2">
             <h2 id="deskripsi" className="text-h3">
               Deskripsi
             </h2>
-            <p className="whitespace-pre-line text-body text-muted-foreground">
-              {product.description || "Deskripsi produk sedang dilengkapi."}
+            {descriptionHtml ? (
+              <div
+                className="deskripsi-produk rounded-lg border border-border bg-card p-5 text-body"
+                // Sudah disanitasi di server (allowlist tag, tanpa atribut/link) — lihat rich-text.ts.
+                dangerouslySetInnerHTML={{ __html: descriptionHtml }}
+              />
+            ) : (
+              <p className="text-body text-muted-foreground">Deskripsi produk sedang dilengkapi.</p>
+            )}
+            <p className="text-caption text-muted-foreground">
+              Deskripsi dari penyedia produk. Ada pertanyaan sebelum membeli?{" "}
+              <Link href="/kontak" className="underline">
+                Hubungi kami
+              </Link>
+              .
             </p>
           </section>
+
           {product.instructions ? (
             <section aria-labelledby="cara-pakai" className="flex flex-col gap-2">
               <h2 id="cara-pakai" className="text-h3">
@@ -117,16 +186,27 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
           ) : null}
         </div>
 
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+        <aside className="order-1 flex flex-col gap-4 lg:sticky lg:top-24 lg:order-2 lg:self-start">
           <div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5">
-            <div className="flex flex-wrap gap-2">
-              {product.category ? <Badge variant="outline">{product.category.name}</Badge> : null}
-              {product.isFeatured ? <Badge variant="accent">Terlaris</Badge> : null}
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="text-caption text-muted-foreground">Harga per item</p>
+                <p className="text-harga text-primary">{formatRupiah(product.sellingPrice)}</p>
+              </div>
+              {source ? (
+                <Suspense fallback={<StockPill stock={source.stock} />}>
+                  <LiveStock
+                    code={source.supplier.code}
+                    externalId={source.externalId}
+                    fallback={source.stock}
+                  />
+                </Suspense>
+              ) : (
+                <StockPill stock={null} />
+              )}
             </div>
-            <h1 className="text-h2">{product.name}</h1>
-            <p className="text-harga text-primary">{formatRupiah(product.sellingPrice)}</p>
             <p className="text-caption text-muted-foreground">
-              Harga final. Tidak ada biaya tambahan saat bayar.
+              Harga final, sudah termasuk biaya. Bayar pakai QRIS.
             </p>
             <Button size="lg" disabled aria-describedby="checkout-info">
               Beli sekarang
@@ -140,23 +220,59 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
             </p>
           </div>
 
-          <dl className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 text-body">
-            <InfoRow icon={delivery.icon} term="Pengiriman" value={delivery.label} hint={delivery.body} />
+          <dl className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5 text-body">
+            <InfoRow icon={delivery.icon} term="Yang dikirim" value={delivery.label} hint={delivery.body} />
             <InfoRow
               icon={Clock}
-              term="Estimasi proses"
-              value={product.estimatedTime || "Otomatis, biasanya beberapa menit"}
+              term="Waktu proses"
+              value={product.estimatedTime || "Diproses otomatis setelah pembayaran"}
+            />
+            <InfoRow
+              icon={PackageCheck}
+              term="Jumlah per pesanan"
+              value={
+                product.maxQty > product.minQty
+                  ? `${product.minQty}–${product.maxQty} item`
+                  : `${product.minQty} item`
+              }
             />
             <InfoRow
               icon={ShieldCheck}
               term="Garansi"
-              value={product.warrantyDays > 0 ? `${product.warrantyDays} hari` : "Tanpa garansi"}
-              hint={product.warrantyTerms ?? undefined}
+              value={
+                warrantyHead
+                  ? warrantyHead
+                  : product.warrantyDays > 0
+                    ? `${product.warrantyDays} hari`
+                    : "Tanpa garansi"
+              }
+              hint={warrantyRest.join(". ") || undefined}
             />
           </dl>
         </aside>
       </div>
     </>
+  );
+}
+
+/** Stok terkini dari supplier (cache ±1 menit); fallback ke stok sinkron terakhir. */
+async function LiveStock({
+  code,
+  externalId,
+  fallback,
+}: {
+  code: string;
+  externalId: string;
+  fallback: number | null;
+}) {
+  const live = await getLiveStock(code, externalId);
+  return (
+    <div className="flex flex-col items-end">
+      <StockPill stock={live ? live.stock : fallback} />
+      <span className="text-caption text-muted-foreground">
+        {live ? "stok realtime" : "per sinkron terakhir"}
+      </span>
+    </div>
   );
 }
 
@@ -166,7 +282,7 @@ function InfoRow({
   value,
   hint,
 }: {
-  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   term: string;
   value: string;
   hint?: string;
@@ -186,7 +302,10 @@ function InfoRow({
 function DetailSkeleton() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="aspect-[16/9] animate-pulse rounded-md bg-garis" />
+      <div className="flex flex-col gap-4">
+        <div className="h-10 w-2/3 animate-pulse rounded-md bg-garis" />
+        <div className="h-40 animate-pulse rounded-lg bg-garis" />
+      </div>
       <div className="h-72 animate-pulse rounded-lg bg-garis" />
     </div>
   );

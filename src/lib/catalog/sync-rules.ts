@@ -26,6 +26,12 @@ export type SupplierCatalogItem = {
   maxQty?: number | null;
   stock?: number | null;
   available: boolean;
+  /** Cara produk dikirim ke pembeli (default skema: SERVICE). */
+  deliveryType?: "CODE" | "CREDENTIAL" | "LINK" | "SERVICE";
+  /** Garansi dari supplier, dalam jam. */
+  warrantyHours?: number | null;
+  /** Dikirim otomatis/instan oleh supplier. */
+  instant?: boolean;
 };
 
 export type ProductStatus = "DRAFT" | "APPROVED" | "REJECTED" | "INACTIVE";

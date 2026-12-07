@@ -175,3 +175,35 @@
   );
   background-size: 16px 16px;
 }
+
+/* Deskripsi produk dari supplier (HTML yang sudah disanitasi: p, br, ul, ol, li, strong, em, h3, h4). */
+.deskripsi-produk {
+  overflow-wrap: anywhere;
+}
+.deskripsi-produk > * + * {
+  margin-top: 0.75rem;
+}
+.deskripsi-produk h3,
+.deskripsi-produk h4 {
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: var(--foreground);
+}
+.deskripsi-produk ul,
+.deskripsi-produk ol {
+  padding-left: 1.25rem;
+}
+.deskripsi-produk ul {
+  list-style: disc;
+}
+.deskripsi-produk ol {
+  list-style: decimal;
+}
+.deskripsi-produk li + li {
+  margin-top: 0.25rem;
+}
+.deskripsi-produk strong {
+  font-weight: 600;
+  color: var(--foreground);
+}

@@ -31,6 +31,15 @@ const cardSelect = {
   isFeatured: true,
   soldCount: true,
   category: { select: { slug: true, name: true } },
+  deliveryType: true,
+  estimatedTime: true,
+  // Stok dari sinkron terakhir (supplier termurah yang tersedia).
+  supplierProducts: {
+    where: { isAvailable: true },
+    select: { stock: true },
+    orderBy: { costIdr: "asc" },
+    take: 1,
+  },
 } satisfies Prisma.ProductSelect;
 
 export type ProductCardData = Prisma.ProductGetPayload<{ select: typeof cardSelect }>;
@@ -147,6 +156,12 @@ export async function getPublicProduct(slug: string) {
       metaTitle: true,
       metaDescription: true,
       updatedAt: true,
+      supplierProducts: {
+        where: { isAvailable: true },
+        select: { externalId: true, stock: true, lastSyncedAt: true, supplier: { select: { code: true } } },
+        orderBy: { costIdr: "asc" },
+        take: 1,
+      },
     },
   });
 }

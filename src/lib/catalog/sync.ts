@@ -6,6 +6,7 @@ import { getLogger } from "@/lib/observability/logger";
 import type { SupplierAdapter } from "@/lib/supplier/types";
 import type { PricingRule } from "./pricing";
 import { getPricingConfig, latestFxRate } from "./settings";
+import { cleanText, warrantyText } from "./present";
 import { decideSync, slugify, type SupplierCatalogItem } from "./sync-rules";
 
 const log = getLogger({ module: "catalog-sync" });
@@ -226,16 +227,34 @@ async function syncItem(
     lastSyncedAt: now,
   } satisfies Prisma.SupplierProductUpdateInput;
 
+  // Nama tersimpan sudah dinormalkan (tanpa emoji, huruf "fancy" jadi huruf biasa) agar
+  // pencarian & slug bekerja; nama asli tetap di SupplierProduct.rawName.
+  const displayName = (cleanText(item.name) || item.name).slice(0, 300);
   const minQty = Math.max(1, item.minQty ?? 1);
   const maxQty = Math.max(minQty, item.maxQty ?? minQty);
+  // Data pengiriman & garansi berasal dari supplier, jadi selalu mengikuti sinkron terakhir.
+  const supplierFacts = {
+    ...(item.deliveryType ? { deliveryType: item.deliveryType } : {}),
+    ...(item.warrantyHours !== undefined
+      ? {
+          warrantyDays: Math.floor((item.warrantyHours ?? 0) / 24),
+          warrantyTerms: item.warrantyHours
+            ? `Garansi ${warrantyText(item.warrantyHours)} sejak data dikirim. Laporkan lewat halaman pesanan bila data tidak bisa dipakai.`
+            : null,
+        }
+      : {}),
+    ...(item.instant !== undefined
+      ? { estimatedTime: item.instant ? "Instan, otomatis setelah pembayaran" : null }
+      : {}),
+  } satisfies Prisma.ProductUpdateInput;
 
   return db.$transaction(async (tx) => {
     let productId: string;
     if (!product) {
       const created = await tx.product.create({
         data: {
-          slug: await uniqueSlug(tx, item.name, item.externalId),
-          name: item.name,
+          slug: await uniqueSlug(tx, displayName, item.externalId),
+          name: displayName,
           description: item.description ?? null,
           categoryId: category?.id ?? null,
           sellingPrice: decision.sellingPrice,
@@ -243,6 +262,7 @@ async function syncItem(
           reviewReason: decision.reviewReason,
           minQty,
           maxQty,
+          ...supplierFacts,
         },
       });
       productId = created.id;
@@ -256,10 +276,13 @@ async function syncItem(
           pendingSellingPrice: decision.pendingSellingPrice,
           reviewReason: decision.reviewReason ?? product.reviewReason,
           // Konten mentah supplier hanya diterapkan otomatis selama produk belum dipublikasikan.
-          ...(decision.status === "DRAFT" ? { name: item.name, description: item.description ?? null } : {}),
+          ...(decision.status === "DRAFT"
+            ? { name: displayName, description: item.description ?? null }
+            : {}),
           categoryId: product.categoryId ?? category?.id ?? null,
           minQty,
           maxQty,
+          ...supplierFacts,
         },
       });
     }

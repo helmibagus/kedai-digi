@@ -4,6 +4,7 @@ import { Pagination } from "@/components/catalog/pagination";
 import { ProductGrid } from "@/components/catalog/product-card";
 import { SearchBar } from "@/components/catalog/search-bar";
 import { Button } from "@/components/ui/button";
+import { presentCategory } from "@/lib/catalog/present";
 import { listPublicCategories, listPublicProducts, SORTS, type CatalogSort } from "@/lib/catalog/queries";
 import { cn } from "@/lib/utils";
 
@@ -80,7 +81,7 @@ export async function CatalogBrowser({
                   className={chip(category === c.slug)}
                   aria-current={category === c.slug ? "true" : undefined}
                 >
-                  {c.name}
+                  {presentCategory(c.name)}
                   <span className="ml-1.5 text-caption opacity-80">{c.productCount}</span>
                 </Link>
               </li>

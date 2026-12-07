@@ -1,0 +1,89 @@
+import sanitizeHtml from "sanitize-html";
+import { cleanText } from "./present";
+
+/**
+ * Deskripsi supplier berupa HTML bebas (inline style, link ke situs lain, heading besar).
+ * Diubah ke subset aman: paragraf, daftar, tebal/miring, heading kecil. Semua atribut
+ * dibuang dan link dijadikan teks biasa (tidak mengarahkan pembeli ke supplier/pihak lain).
+ */
+const ALLOWED = ["p", "br", "ul", "ol", "li", "strong", "em", "h3", "h4"];
+
+export function sanitizeDescription(html: string | null | undefined): string {
+  if (!html?.trim()) return "";
+  const looksHtml = /<\/?[a-z][\s\S]*?>/i.test(html);
+  const source = looksHtml
+    ? html
+    : html
+        .split(/\n{2,}/)
+        .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+        .join("");
+
+  const clean = sanitizeHtml(source, {
+    allowedTags: ALLOWED,
+    allowedAttributes: {},
+    // Isi tag berbahaya dibuang seluruhnya, bukan hanya tag-nya.
+    nonTextTags: ["script", "style", "textarea", "option", "noscript", "iframe", "object", "svg", "math"],
+    disallowedTagsMode: "discard",
+    transformTags: {
+      h1: "h3",
+      h2: "h3",
+      h5: "h4",
+      h6: "h4",
+      b: "strong",
+      i: "em",
+      div: "p",
+    },
+    textFilter: (text) => stripContacts(text.replace(/\u00A0/g, " ")),
+  });
+
+  return (
+    clean
+      // Label kontak yang tertinggal setelah kontaknya dibuang ("Support:", "Telegram:").
+      .replace(
+        /<(p|li|h3|h4)>\s*(?:support|contact|contacts|kontak|cs|admin|telegram|whatsapp|wa|discord|email|e-mail)\s*:?\s*(?:or|atau|,)?\s*<\/\1>/gi,
+        "",
+      )
+      .replace(/<p>\s*(<br\s*\/?>\s*)*<\/p>/g, "")
+      .replace(/(<br\s*\/?>\s*){3,}/g, "<br><br>")
+      .trim()
+  );
+}
+
+/**
+ * Kontak & tautan dari penjual (URL, t.me, email, @handle) dibuang agar pembeli tidak
+ * diarahkan bertransaksi di luar Kedai Digi.
+ */
+const CONTACT_PATTERNS = [
+  /\b(?:https?:\/\/|www\.)\S+/gi,
+  /\b(?:t\.me|wa\.me|telegram\.me|discord\.gg)\/\S*/gi,
+  /\b[\w.+-]+@[\w-]+\.[\w.-]+\b/g,
+  /(^|[\s(])@[A-Za-z0-9_]{3,32}\b/g,
+];
+
+export function stripContacts(text: string): string {
+  let out = text;
+  for (const re of CONTACT_PATTERNS)
+    out = out.replace(re, (_m, lead?: string) => (typeof lead === "string" ? lead : ""));
+  return out.replace(/[ \t]{2,}/g, " ");
+}
+
+/** Ringkasan teks polos (untuk meta description / kartu), tanpa tag dan emoji. */
+export function plainSummary(html: string | null | undefined, max = 160): string {
+  if (!html) return "";
+  const text = cleanText(
+    sanitizeHtml(html.replace(/<(br|\/p|\/li|\/h\d)\s*\/?>/gi, " "), {
+      allowedTags: [],
+      allowedAttributes: {},
+    })
+      .replace(/&nbsp;| /g, " ")
+      .replace(/&amp;/g, "&"),
+  );
+  return text.length <= max ? text : `${text.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
+}

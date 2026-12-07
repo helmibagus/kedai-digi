@@ -17,6 +17,8 @@ export type CatalogPage = {
 
 export type SupplierBalance = { amount: string; currency: string };
 
+export type SupplierStock = { stock: number; available: boolean };
+
 export interface SupplierAdapter {
   /** Kode unik, sama dengan Supplier.code di database. */
   readonly code: string;
@@ -26,6 +28,8 @@ export interface SupplierAdapter {
   readonly currency: string;
   listCatalog(cursor: string | null): Promise<CatalogPage>;
   getBalance(): Promise<SupplierBalance>;
+  /** Stok terkini satu produk; opsional (tidak semua supplier mendukung). */
+  getStock?(externalId: string): Promise<SupplierStock>;
 }
 
 export class SupplierError extends Error {

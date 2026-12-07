@@ -1,7 +1,13 @@
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import type { SupplierCatalogItem } from "@/lib/catalog/sync-rules";
-import { SupplierError, type CatalogPage, type SupplierAdapter, type SupplierBalance } from "./types";
+import {
+  SupplierError,
+  type CatalogPage,
+  type SupplierAdapter,
+  type SupplierBalance,
+  type SupplierStock,
+} from "./types";
 
 /**
  * Adapter HStockPlus (https://hstockplus.com/customer-api).
@@ -35,6 +41,15 @@ const productRow = z
     stock: z.coerce.number().int().nullish(),
     autoDelivery: z.boolean().nullish(),
     entityType: z.string().nullish(),
+    warrantyHours: z.coerce.number().int().nonnegative().nullish(),
+  })
+  .loose();
+
+const inventoryResponse = z
+  .object({
+    stock: z.coerce.number().int().nullish(),
+    available: z.boolean().nullish(),
+    autoDelivery: z.boolean().nullish(),
   })
   .loose();
 
@@ -92,6 +107,10 @@ export function mapProduct(raw: unknown): SupplierCatalogItem | null {
     // Produk tanpa pengiriman otomatis bisa makan waktu berjam-jam (dikirim manual oleh
     // penjual), jadi tidak dijual dulu sampai alur pesanan mendukungnya.
     available: stock > 0 && p.autoDelivery !== false,
+    // Produk HStockPlus berupa akun/data login yang dikirim ke pembeli.
+    deliveryType: "CREDENTIAL",
+    warrantyHours: p.warrantyHours ?? null,
+    instant: p.autoDelivery === true,
   };
 }
 
@@ -133,6 +152,16 @@ export class HStockPlusAdapter implements SupplierAdapter {
     return { items, nextCursor: page < totalPages && data.products.length > 0 ? String(page + 1) : null };
   }
 
+  /** Stok terkini satu produk (action `inventory`, tidak dibatasi laju oleh HStockPlus). */
+  async getStock(externalId: string): Promise<SupplierStock> {
+    if (!/^\d+$/.test(externalId)) throw new SupplierError("ID produk tidak valid", { retryable: false });
+    const data = inventoryResponse.parse(
+      await this.call("inventory", { service: externalId }, undefined, { logSuccess: false }),
+    );
+    const stock = Math.max(0, data.stock ?? 0);
+    return { stock, available: stock > 0 && data.available !== false && data.autoDelivery !== false };
+  }
+
   async getBalance(): Promise<SupplierBalance> {
     const data = balanceResponse.parse(await this.call("balance", {}));
     return { amount: data.balance, currency: data.currency };
@@ -149,6 +178,7 @@ export class HStockPlusAdapter implements SupplierAdapter {
     action: string,
     params: Record<string, string>,
     summarize: (json: unknown) => unknown = (json) => json,
+    opts: { logSuccess?: boolean } = {},
   ): Promise<unknown> {
     let lastError: SupplierError | null = null;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -204,15 +234,17 @@ export class HStockPlusAdapter implements SupplierAdapter {
         });
       }
 
-      await this.onApiLog?.({
-        action,
-        url: this.baseUrl,
-        statusCode,
-        durationMs: this.now() - started,
-        requestBody: { action, ...params },
-        responseSummary: error ? null : summarize(json),
-        error: error ? error.message : null,
-      });
+      // Request yang sering & tidak penting (cek stok) hanya dicatat bila gagal.
+      if (error || opts.logSuccess !== false)
+        await this.onApiLog?.({
+          action,
+          url: this.baseUrl,
+          statusCode,
+          durationMs: this.now() - started,
+          requestBody: { action, ...params },
+          responseSummary: error ? null : summarize(json),
+          error: error ? error.message : null,
+        });
 
       if (!error) return json;
       lastError = error;

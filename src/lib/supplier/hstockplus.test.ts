@@ -61,7 +61,11 @@ describe("mapProduct", () => {
       maxQty: 10,
       stock: 5,
       available: true,
+      deliveryType: "CREDENTIAL",
+      warrantyHours: null,
+      instant: true,
     });
+    expect(mapProduct(row({ warrantyHours: 48 }))?.warrantyHours).toBe(48);
   });
 
   it("marks out-of-stock and manual-delivery products unavailable", () => {
@@ -140,5 +144,21 @@ describe("HStockPlusAdapter", () => {
   it("reads the balance", async () => {
     const { adapter } = fakeApi([{ body: { balance: "12.3456", currency: "USD" } }]);
     await expect(adapter.getBalance()).resolves.toEqual({ amount: "12.3456", currency: "USD" });
+  });
+
+  it("reads live stock from inventory without logging successful checks", async () => {
+    const { adapter, calls, logs } = fakeApi([
+      { body: { service: 12, stock: 7, available: true, autoDelivery: true, rate: "2.80" } },
+      { body: { service: 12, stock: 0, available: false, autoDelivery: true } },
+      { body: { error: "Service not found" } },
+    ]);
+    await expect(adapter.getStock("12")).resolves.toEqual({ stock: 7, available: true });
+    expect(calls[0]!.body.get("action")).toBe("inventory");
+    expect(calls[0]!.body.get("service")).toBe("12");
+    await expect(adapter.getStock("12")).resolves.toEqual({ stock: 0, available: false });
+    await expect(adapter.getStock("12")).rejects.toThrow("Service not found");
+    // Hanya kegagalan yang dicatat.
+    expect(logs.map((l) => l.error)).toEqual(["Service not found"]);
+    await expect(adapter.getStock("12; drop")).rejects.toThrow(/tidak valid/);
   });
 });
