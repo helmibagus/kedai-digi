@@ -42,24 +42,30 @@ async function History({ searchParams }: Pick<PageProps<"/dashboard/deposit/hist
           {items.map((d) => {
             const s = DEPOSIT_STATUS[d.status];
             return (
-              <li key={d.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div>
-                  <p className="text-label tabular-nums">{formatRupiah(d.amount)}</p>
-                  <p className="text-caption text-muted-foreground">
-                    {formatDateTimeWib(d.createdAt)} · <span className="font-mono">{d.id.slice(0, 8)}</span>
-                  </p>
-                </div>
-                <span
-                  className={cn(
-                    "rounded-sm px-2 py-0.5 text-caption",
-                    s.tone === "ok" && "bg-secondary text-primary",
-                    s.tone === "wait" && "bg-warning-surface text-warning",
-                    s.tone === "bad" && "bg-destructive/10 text-destructive",
-                    s.tone === "muted" && "bg-muted text-muted-foreground",
-                  )}
+              <li key={d.id}>
+                <Link
+                  href={`/dashboard/deposit/${d.id}`}
+                  className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-secondary/50"
                 >
-                  {s.label}
-                </span>
+                  <div>
+                    <p className="text-label tabular-nums">{formatRupiah(d.amount)}</p>
+                    <p className="text-caption text-muted-foreground">
+                      {formatDateTimeWib(d.createdAt)} ·{" "}
+                      <span className="font-mono">{d.payment?.reference ?? d.id.slice(0, 8)}</span>
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      "rounded-sm px-2 py-0.5 text-caption",
+                      s.tone === "ok" && "bg-secondary text-primary",
+                      s.tone === "wait" && "bg-warning-surface text-warning",
+                      s.tone === "bad" && "bg-destructive/10 text-destructive",
+                      s.tone === "muted" && "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {d.reviewFlag ? "Ditinjau admin" : s.label}
+                  </span>
+                </Link>
               </li>
             );
           })}

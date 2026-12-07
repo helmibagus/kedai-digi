@@ -1,21 +1,37 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
+import { getRequestId } from "@/lib/observability/request-id";
+import { cancelDeposit, createDeposit } from "@/lib/payment/deposits";
 import { getPaymentConfig, validateDepositAmount } from "@/lib/wallet/config";
 
-/**
- * Buat deposit. Payment gateway QRIS dihubungkan di Phase 4; sampai saat itu deposit
- * belum bisa dibuat dan pengguna diberi tahu dengan jelas (tidak ada deposit "menggantung").
- */
+const back = (galat: string): never => redirect(`/dashboard/deposit?galat=${encodeURIComponent(galat)}`);
+
+/** Buat deposit QRIS lalu buka halaman pembayaran (QR). */
 export async function createDepositAction(formData: FormData) {
-  await requireUser("/dashboard/deposit");
+  const user = await requireUser("/dashboard/deposit");
   const config = await getPaymentConfig();
   const custom = String(formData.get("custom") ?? "").trim();
   const raw = custom || String(formData.get("preset") ?? "");
   const amount = validateDepositAmount(raw, config);
-  if (typeof amount === "string") redirect(`/dashboard/deposit?galat=${encodeURIComponent(amount)}`);
-  if (!config.qrisEnabled) redirect("/dashboard/deposit?pesan=belum-tersedia");
-  // Phase 4: buat Deposit + Payment QRIS lalu arahkan ke halaman pembayaran.
-  redirect("/dashboard/deposit?pesan=belum-tersedia");
+  if (typeof amount === "string") back(amount);
+
+  const result = await createDeposit({
+    userId: user.id,
+    amount: amount as bigint,
+    customerName: user.name?.trim() || user.email.split("@")[0]!,
+    requestId: await getRequestId(),
+  });
+  if (!result.ok) back(result.message);
+  redirect(`/dashboard/deposit/${(result as { depositId: string }).depositId}`);
+}
+
+export async function cancelDepositAction(formData: FormData) {
+  const user = await requireUser("/dashboard/deposit");
+  const id = z.string().uuid().safeParse(formData.get("id"));
+  if (!id.success) redirect("/dashboard/deposit/history");
+  await cancelDeposit(id.data, user.id);
+  redirect(`/dashboard/deposit/${id.data}`);
 }

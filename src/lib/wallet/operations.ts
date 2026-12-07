@@ -80,6 +80,76 @@ export async function creditDeposit(
   });
 }
 
+/** Status deposit yang boleh dikreditkan manual setelah admin memverifikasi dana masuk. */
+export const MANUAL_CREDIT_STATUSES = ["EXPIRED", "FAILED", "CANCELLED"] as const;
+
+export class ManualCreditError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ManualCreditError";
+  }
+}
+
+/**
+ * Admin mengkreditkan deposit yang dibayar tetapi tidak ter-webhook / telat (kedaluwarsa,
+ * gagal, dibatalkan), setelah mencocokkan mutasi di aplikasi merchant. Nominal yang
+ * dikreditkan SELALU nominal tagihan deposit; nominal berbeda harus lewat adjustment
+ * (maker-checker). Satu kali saja (ledger idempoten per deposit) + AuditLog.
+ */
+export async function creditDepositManually(depositId: string, opts: { actorId: string; note: string }) {
+  return db.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<
+      Array<{ id: string; userId: string; amount: bigint; status: string; paymentId: string | null }>
+    >`
+      SELECT "id", "userId", "amount", "status"::text AS "status", "paymentId"
+      FROM "Deposit" WHERE "id" = ${depositId}::uuid FOR UPDATE`;
+    const d = rows[0];
+    if (!d) throw new ManualCreditError("Deposit tidak ditemukan");
+    if (!(MANUAL_CREDIT_STATUSES as readonly string[]).includes(d.status)) {
+      throw new ManualCreditError(`Deposit berstatus ${d.status} tidak bisa dikreditkan manual`);
+    }
+    const amount = BigInt(d.amount);
+    const posted = await postToWallet(tx, {
+      userId: d.userId,
+      type: "DEPOSIT",
+      direction: "CREDIT",
+      amount,
+      referenceType: "Deposit",
+      referenceId: d.id,
+      createdById: opts.actorId,
+      note: "Deposit (dikreditkan manual setelah verifikasi mutasi)",
+    });
+    const now = new Date();
+    await tx.deposit.update({
+      where: { id: d.id },
+      data: {
+        status: "PAID",
+        paidAt: now,
+        reviewFlag: false,
+        reviewNote: `Dikreditkan manual: ${opts.note}`.slice(0, 1000),
+      },
+    });
+    if (d.paymentId) {
+      await tx.payment.updateMany({
+        where: { id: d.paymentId, status: { not: "PAID" } },
+        data: { status: "PAID", paidAt: now },
+      });
+      await tx.payment.update({ where: { id: d.paymentId }, data: { reviewFlag: false } });
+    }
+    await writeAuditLog({
+      tx,
+      actorId: opts.actorId,
+      action: "deposit.credit_manual",
+      entityType: "Deposit",
+      entityId: d.id,
+      before: { status: d.status },
+      after: { status: "PAID", amount: amount.toString(), transactionId: posted.transaction.id },
+      reason: opts.note,
+    });
+    return { transactionId: posted.transaction.id, amount };
+  });
+}
+
 /**
  * Dana deposit ditarik kembali oleh gateway setelah PAID (chargeback/refund gateway).
  * Saldo dikurangi lewat DEPOSIT_REVERSAL. Bila saldo tidak cukup, saldo yang ada

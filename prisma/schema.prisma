@@ -618,6 +618,9 @@ model Payment {
   /// Ditandai untuk review admin (mis. webhook PAID setelah EXPIRED, PRD 7.7).
   reviewFlag        Boolean       @default(false)
   qrString          String?
+  /// Kode unik gateway yang ditambahkan ke nominal (amount sudah termasuk kode ini).
+  uniqueCode        BigInt        @default(0)
+  checkoutUrl       String?
   expiresAt         DateTime?     @db.Timestamptz(3)
   paidAt            DateTime?     @db.Timestamptz(3)
   createdAt         DateTime      @default(now()) @db.Timestamptz(3)

@@ -89,6 +89,25 @@ public/brand/              Logo resmi dari design system Kedai Digi
 - **Header**: CSP, HSTS, X-Frame-Options, Referrer-Policy, Permissions-Policy; area privat `noindex`.
 - **Log & Sentry**: password, token, secret, kredensial, kode voucher, dan envelope terenkripsi di-redact.
 
+## Pembayaran (QRIS)
+
+Gateway: **QRISGate** (`src/lib/payment/qrisgate.ts`) lewat antarmuka `PaymentAdapter`, sehingga bisa
+diganti/ditambah gateway lain tanpa mengubah alur deposit.
+
+- Aktif bila `QRISGATE_API_KEY` + `QRISGATE_WEBHOOK_SECRET` terpasang **dan** "Aktifkan deposit QRIS" dicentang
+  di **Admin → Pembayaran**. Di development tanpa key dipakai gateway tiruan (bisa simulasi bayar);
+  di Preview/Production tidak pernah.
+- Webhook: `POST /api/webhooks/payment/qrisgate`, diverifikasi HMAC-SHA256 dari body mentah + batas 5 menit,
+  idempoten per `X-QRISGate-Delivery-Id`; saldo hanya dikredit sekali per deposit (ledger unik).
+- Nominal tagihan = nominal + kode unik Rp1–20; kode unik ikut masuk saldo. Webhook dengan nominal berbeda,
+  atau yang datang setelah kedaluwarsa/dibatalkan, masuk antrean **Perlu ditinjau** (PRD §7.7).
+- QRISGate tidak punya API cek status. Pembayaran yang tidak ter-webhook dicari dengan kode `DEP-…` di
+  **Admin → Deposit**, dicocokkan dengan mutasi aplikasi merchant, lalu **Kreditkan manual**
+  (re-auth + AuditLog).
+- Batas (Admin → Pembayaran): minimum Rp10.000, maksimum Rp1.000.000 per transaksi, Rp3.000.000 per
+  pelanggan per hari, maksimal 3 deposit menunggu bayar.
+- Binance Pay & crypto (PRD §7.3–7.4): belum didaftarkan (feature flag OFF).
+
 ## Database & migrasi
 
 Migrasi ada di `prisma/migrations` dan sudah diterapkan ke Supabase project `kedai-digi`.

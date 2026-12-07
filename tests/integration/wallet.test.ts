@@ -78,7 +78,9 @@ describe.skipIf(!url)("wallet ledger (database)", () => {
     });
     expect(txs).toHaveLength(4);
     for (const t of txs) {
-      expect(t.balanceAfter).toBe(t.direction === "CREDIT" ? t.balanceBefore + t.amount : t.balanceBefore - t.amount);
+      expect(t.balanceAfter).toBe(
+        t.direction === "CREDIT" ? t.balanceBefore + t.amount : t.balanceBefore - t.amount,
+      );
     }
   });
 
@@ -87,7 +89,9 @@ describe.skipIf(!url)("wallet ledger (database)", () => {
     await credit(u.id, 5_000n);
     await expect(db.wallet.update({ where: { userId: u.id }, data: { balance: -1n } })).rejects.toThrow();
     const t = await db.walletTransaction.findFirstOrThrow({ where: { wallet: { userId: u.id } } });
-    await expect(db.walletTransaction.update({ where: { id: t.id }, data: { note: "ubah" } })).rejects.toThrow();
+    await expect(
+      db.walletTransaction.update({ where: { id: t.id }, data: { note: "ubah" } }),
+    ).rejects.toThrow();
     await expect(db.walletTransaction.delete({ where: { id: t.id } })).rejects.toThrow();
     expect(await db.walletTransaction.findUniqueOrThrow({ where: { id: t.id } })).toEqual(t);
   });
@@ -150,7 +154,10 @@ describe.skipIf(!url)("wallet ledger (database)", () => {
     await expect(ops.approveAdjustment(req.id, finance.id)).rejects.toMatchObject({ code: "SAME_PERSON" });
     // Database juga menolak penyetuju = pengaju.
     await expect(
-      db.walletAdjustment.update({ where: { id: req.id }, data: { status: "REJECTED", decidedById: finance.id, decidedAt: new Date() } }),
+      db.walletAdjustment.update({
+        where: { id: req.id },
+        data: { status: "REJECTED", decidedById: finance.id, decidedAt: new Date() },
+      }),
     ).rejects.toThrow();
     await ops.approveAdjustment(req.id, sa.id, "ok");
     expect(await balanceOf(customer.id)).toBe(25_000n);
@@ -164,12 +171,17 @@ describe.skipIf(!url)("wallet ledger (database)", () => {
       requestedById: finance.id,
     });
     await expect(ops.approveAdjustment(tooBig.id, sa.id)).rejects.toMatchObject({ code: "INSUFFICIENT" });
-    expect((await db.walletAdjustment.findUniqueOrThrow({ where: { id: tooBig.id } })).status).toBe("PENDING");
+    expect((await db.walletAdjustment.findUniqueOrThrow({ where: { id: tooBig.id } })).status).toBe(
+      "PENDING",
+    );
     await ops.rejectAdjustment(tooBig.id, sa.id, "Nominal salah");
     await expect(ops.cancelAdjustment(tooBig.id, finance.id)).rejects.toMatchObject({ code: "NOT_PENDING" });
 
     const audits = await db.auditLog.count({
-      where: { action: { in: ["wallet.adjust.request", "wallet.adjust.approve", "wallet.adjust.reject"] }, entityId: { in: [req.id, tooBig.id] } },
+      where: {
+        action: { in: ["wallet.adjust.request", "wallet.adjust.approve", "wallet.adjust.reject"] },
+        entityId: { in: [req.id, tooBig.id] },
+      },
     });
     expect(audits).toBe(4);
   });
@@ -189,20 +201,51 @@ describe.skipIf(!url)("wallet ledger (database)", () => {
       },
     });
     const item = await db.orderItem.create({
-      data: { orderId: order.id, productId: product.id, productName: "Produk uji", quantity: 2, unitPrice: 15_000n, supplierCost: 10_000n },
+      data: {
+        orderId: order.id,
+        productId: product.id,
+        productName: "Produk uji",
+        quantity: 2,
+        unitPrice: 15_000n,
+        supplierCost: 10_000n,
+      },
     });
     const key = `auto:failed:${item.id}`;
     const [r1, r2] = await Promise.allSettled([
-      ops.refundOrderItemToWallet({ orderItemId: item.id, amount: 15_000n, reason: "Item gagal", type: "AUTO", referenceKey: key }),
-      ops.refundOrderItemToWallet({ orderItemId: item.id, amount: 15_000n, reason: "Item gagal", type: "AUTO", referenceKey: key }),
+      ops.refundOrderItemToWallet({
+        orderItemId: item.id,
+        amount: 15_000n,
+        reason: "Item gagal",
+        type: "AUTO",
+        referenceKey: key,
+      }),
+      ops.refundOrderItemToWallet({
+        orderItemId: item.id,
+        amount: 15_000n,
+        reason: "Item gagal",
+        type: "AUTO",
+        referenceKey: key,
+      }),
     ]);
     const applied = [r1, r2].filter((r) => r.status === "fulfilled" && r.value.applied).length;
     expect(applied).toBe(1);
     expect(await balanceOf(u.id)).toBe(15_000n);
     await expect(
-      ops.refundOrderItemToWallet({ orderItemId: item.id, amount: 20_000n, reason: "kelebihan", type: "MANUAL", referenceKey: `manual:${item.id}:1` }),
+      ops.refundOrderItemToWallet({
+        orderItemId: item.id,
+        amount: 20_000n,
+        reason: "kelebihan",
+        type: "MANUAL",
+        referenceKey: `manual:${item.id}:1`,
+      }),
     ).rejects.toBeInstanceOf(ops.RefundError);
-    await ops.refundOrderItemToWallet({ orderItemId: item.id, amount: 15_000n, reason: "sisa", type: "MANUAL", referenceKey: `manual:${item.id}:2` });
+    await ops.refundOrderItemToWallet({
+      orderItemId: item.id,
+      amount: 15_000n,
+      reason: "sisa",
+      type: "MANUAL",
+      referenceKey: `manual:${item.id}:2`,
+    });
     expect(await balanceOf(u.id)).toBe(30_000n);
   });
 

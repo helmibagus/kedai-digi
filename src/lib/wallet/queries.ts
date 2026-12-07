@@ -69,6 +69,8 @@ export async function listUserDeposits(userId: string, page: number) {
         createdAt: true,
         paidAt: true,
         expiresAt: true,
+        reviewFlag: true,
+        payment: { select: { reference: true } },
       },
     }),
     db.deposit.count({ where: { userId } }),
@@ -127,14 +129,22 @@ export const DEPOSIT_FILTERS = [
   "WAITING_PAYMENT",
   "EXPIRED",
   "FAILED",
+  "CANCELLED",
   "REJECTED",
   "REVERSED",
 ] as const;
 export type DepositFilter = (typeof DEPOSIT_FILTERS)[number];
 
-export async function listAdminDeposits(filter: DepositFilter, page: number) {
-  const where: Prisma.DepositWhereInput =
+export async function listAdminDeposits(filter: DepositFilter, page: number, q?: string) {
+  const byFilter: Prisma.DepositWhereInput =
     filter === "review" ? { reviewFlag: true } : filter === "ALL" ? {} : { status: filter };
+  // Pencarian kode pembayaran (DEP-…) atau email pelanggan, untuk keluhan "sudah bayar".
+  const term = q?.trim().slice(0, 100);
+  const where: Prisma.DepositWhereInput = term
+    ? /^DEP-/i.test(term)
+      ? { payment: { reference: term.toUpperCase() } }
+      : { user: { email: { contains: term.toLowerCase() } } }
+    : byFilter;
   const size = 50;
   const p = Math.max(1, Math.min(page, 500));
   const [items, total, reviewCount] = await Promise.all([
@@ -152,7 +162,9 @@ export async function listAdminDeposits(filter: DepositFilter, page: number) {
         reviewNote: true,
         createdAt: true,
         paidAt: true,
+        expiresAt: true,
         user: { select: { email: true } },
+        payment: { select: { reference: true, providerReference: true, uniqueCode: true, status: true } },
       },
     }),
     db.deposit.count({ where }),
