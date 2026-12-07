@@ -41,7 +41,10 @@ async function DashboardContent() {
           </CardHeader>
           <CardContent>
             <p className="text-label font-normal text-muted-foreground">
-              Top up via QRIS segera tersedia. Saldo hanya bisa dipakai untuk belanja di Kedai Digi.
+              Saldo hanya bisa dipakai untuk belanja di Kedai Digi.{" "}
+              <Link href="/dashboard/wallet" className="text-primary underline">
+                Lihat mutasi
+              </Link>
             </p>
           </CardContent>
         </Card>

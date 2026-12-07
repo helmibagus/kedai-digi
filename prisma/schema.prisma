@@ -46,6 +46,14 @@ enum WalletStatus {
   FROZEN
 }
 
+/// Permintaan adjustment saldo (maker-checker, PRD 6.4/6.5).
+enum AdjustmentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
 enum WalletTransactionType {
   DEPOSIT
   PURCHASE
@@ -222,25 +230,27 @@ model User {
   createdAt          DateTime   @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime   @updatedAt @db.Timestamptz(3)
 
-  accounts           Account[]
-  sessions           Session[]
-  authTokens         AuthToken[]
-  recoveryCodes      TwoFactorRecoveryCode[]
-  wallet             Wallet?
-  deposits           Deposit[]
-  payments           Payment[]
-  orders             Order[]
-  tickets            SupportTicket[]         @relation("TicketCustomer")
-  assignedTickets    SupportTicket[]         @relation("TicketAssignee")
-  ticketMessages     TicketMessage[]
-  auditLogs          AuditLog[]              @relation("AuditActor")
-  approvalsRequested AdminApproval[]         @relation("ApprovalRequester")
-  approvalsDecided   AdminApproval[]         @relation("ApprovalDecider")
-  deliveryAccessLogs DeliveryAccessLog[]
-  refundsRequested   Refund[]                @relation("RefundRequester")
-  refundsApproved    Refund[]                @relation("RefundApprover")
-  walletTxCreated    WalletTransaction[]     @relation("WalletTxCreator")
-  blogPosts          BlogPost[]
+  accounts             Account[]
+  sessions             Session[]
+  authTokens           AuthToken[]
+  recoveryCodes        TwoFactorRecoveryCode[]
+  wallet               Wallet?
+  deposits             Deposit[]
+  payments             Payment[]
+  orders               Order[]
+  tickets              SupportTicket[]         @relation("TicketCustomer")
+  assignedTickets      SupportTicket[]         @relation("TicketAssignee")
+  ticketMessages       TicketMessage[]
+  auditLogs            AuditLog[]              @relation("AuditActor")
+  approvalsRequested   AdminApproval[]         @relation("ApprovalRequester")
+  approvalsDecided     AdminApproval[]         @relation("ApprovalDecider")
+  deliveryAccessLogs   DeliveryAccessLog[]
+  refundsRequested     Refund[]                @relation("RefundRequester")
+  refundsApproved      Refund[]                @relation("RefundApprover")
+  walletTxCreated      WalletTransaction[]     @relation("WalletTxCreator")
+  adjustmentsRequested WalletAdjustment[]      @relation("AdjustmentRequester")
+  adjustmentsDecided   WalletAdjustment[]      @relation("AdjustmentDecider")
+  blogPosts            BlogPost[]
 
   @@index([role])
   @@index([status])
@@ -520,19 +530,22 @@ model ExchangeRate {
 // ─────────────────────────────────────────────────────────────
 
 model Wallet {
-  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String       @unique @db.Uuid
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String       @unique @db.Uuid
   /// Saldo dalam rupiah. Tidak boleh negatif (CHECK constraint di migrasi).
-  balance   BigInt       @default(0)
-  currency  String       @default("IDR")
-  status    WalletStatus @default(ACTIVE)
+  balance      BigInt       @default(0)
+  currency     String       @default("IDR")
+  status       WalletStatus @default(ACTIVE)
+  /// Alasan wallet dibekukan (mis. DEPOSIT_REVERSAL melebihi saldo, PRD 7.7).
+  frozenReason String?
   /// Optimistic lock.
-  version   Int          @default(0)
-  createdAt DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime     @updatedAt @db.Timestamptz(3)
+  version      Int          @default(0)
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
 
   user         User                @relation(fields: [userId], references: [id], onDelete: Restrict)
   transactions WalletTransaction[]
+  adjustments  WalletAdjustment[]
 }
 
 model WalletTransaction {
@@ -549,9 +562,10 @@ model WalletTransaction {
   note          String?
   createdAt     DateTime              @default(now()) @db.Timestamptz(3)
 
-  wallet    Wallet  @relation(fields: [walletId], references: [id], onDelete: Restrict)
-  createdBy User?   @relation("WalletTxCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  refund    Refund?
+  wallet     Wallet            @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  createdBy  User?             @relation("WalletTxCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  refund     Refund?
+  adjustment WalletAdjustment?
 
   @@unique([type, referenceType, referenceId])
   @@index([walletId, createdAt])
@@ -560,6 +574,32 @@ model WalletTransaction {
 // ─────────────────────────────────────────────────────────────
 // Payment & deposit
 // ─────────────────────────────────────────────────────────────
+
+/// Adjustment saldo: diajukan FINANCE/ADMIN, disetujui SUPER_ADMIN (orang berbeda).
+/// Saat disetujui, saldo berubah lewat entri ledger ADJUSTMENT yang ditautkan ke sini.
+model WalletAdjustment {
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  walletId            String               @db.Uuid
+  direction           TransactionDirection
+  amount              BigInt
+  reason              String
+  status              AdjustmentStatus     @default(PENDING)
+  requestedById       String               @db.Uuid
+  decidedById         String?              @db.Uuid
+  decidedAt           DateTime?            @db.Timestamptz(3)
+  decisionNote        String?
+  walletTransactionId String?              @unique @db.Uuid
+  createdAt           DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime             @updatedAt @db.Timestamptz(3)
+
+  wallet            Wallet             @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  requestedBy       User               @relation("AdjustmentRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedBy         User?              @relation("AdjustmentDecider", fields: [decidedById], references: [id], onDelete: Restrict)
+  walletTransaction WalletTransaction? @relation(fields: [walletTransactionId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([walletId, createdAt])
+}
 
 model Payment {
   id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

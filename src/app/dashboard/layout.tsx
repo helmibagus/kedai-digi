@@ -5,6 +5,8 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 const NAV = [
   { href: "/dashboard", label: "Ringkasan" },
+  { href: "/dashboard/wallet", label: "Saldo" },
+  { href: "/dashboard/deposit", label: "Deposit" },
   { href: "/dashboard/security", label: "Keamanan" },
 ];
 
