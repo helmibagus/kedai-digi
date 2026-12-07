@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { runtimeDatabaseUrl } from "@/lib/database-url";
 
 /**
  * Validasi environment variable sisi server. Gagal cepat saat boot jika ada yang hilang.
@@ -52,7 +53,11 @@ let cached: Env | undefined;
 
 export function env(): Env {
   if (cached) return cached;
-  const parsed = schema.safeParse({ ...process.env, APP_URL: resolveAppUrl(process.env) });
+  const parsed = schema.safeParse({
+    ...process.env,
+    APP_URL: resolveAppUrl(process.env),
+    DATABASE_URL: runtimeDatabaseUrl(process.env),
+  });
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
     throw new Error(`Environment variable tidak valid:\n${issues}`);

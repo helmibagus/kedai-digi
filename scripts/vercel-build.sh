@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Build di Vercel: generate Prisma client → migrasi database → next build (PRD 13).
+# Build di Vercel: generate Prisma client → migrasi database (Production saja) → next build.
 #
-# - Production: DIRECT_URL WAJIB ada; migrasi selalu dijalankan sebelum build.
-# - Preview:    migrasi hanya jika DIRECT_URL (database preview) diset. Tanpa itu build tetap
-#               jalan, sehingga Preview tidak pernah menyentuh database production.
+# Preview memakai database production (keputusan pemilik, 7 Des 2026), jadi migrasi HANYA
+# dijalankan oleh deploy Production. Build Preview tidak pernah mengubah schema database,
+# sehingga migrasi dari PR yang belum di-review tidak bisa menyentuh data production.
 set -euo pipefail
 
 pnpm prisma generate
 
+MIGRATE_URL="${DIRECT_URL:-${POSTGRES_URL_NON_POOLING:-}}"
+
 if [[ "${VERCEL_ENV:-}" == "production" ]]; then
-  if [[ -z "${DIRECT_URL:-}" ]]; then
-    echo "ERROR: DIRECT_URL belum diset untuk Production; migrasi tidak bisa dijalankan." >&2
+  if [[ -z "$MIGRATE_URL" ]]; then
+    echo "ERROR: DIRECT_URL / POSTGRES_URL_NON_POOLING belum diset untuk Production." >&2
     exit 1
   fi
   pnpm prisma migrate deploy
-elif [[ -n "${DIRECT_URL:-}" ]]; then
-  pnpm prisma migrate deploy
 else
-  echo "WARN: DIRECT_URL kosong di ${VERCEL_ENV:-local}; migrasi dilewati."
+  echo "INFO: ${VERCEL_ENV:-local} build — migrasi dilewati (hanya Production yang menjalankan migrasi)."
 fi
 
 pnpm next build

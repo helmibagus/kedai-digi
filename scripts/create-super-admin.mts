@@ -4,12 +4,13 @@
  *
  *   pnpm admin:create --email=owner@kedaidigi.com --name="Nama Pemilik"
  *
- * Membutuhkan DATABASE_URL, HASH_PEPPER, dan APP_URL di environment.
+ * Membutuhkan DATABASE_URL (atau POSTGRES_PRISMA_URL), HASH_PEPPER, dan APP_URL di environment.
  */
 import "dotenv/config";
 import { createHmac, randomBytes } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { runtimeDatabaseUrl } from "../src/lib/database-url";
 
 function arg(name: string): string | undefined {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -18,7 +19,8 @@ function arg(name: string): string | undefined {
 
 const email = arg("email")?.trim().toLowerCase();
 const name = arg("name")?.trim() || null;
-const { DATABASE_URL, HASH_PEPPER, APP_URL } = process.env;
+const { HASH_PEPPER, APP_URL } = process.env;
+const DATABASE_URL = runtimeDatabaseUrl();
 
 if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
   console.error('Gunakan: pnpm admin:create --email=alamat@domain.com --name="Nama"');
