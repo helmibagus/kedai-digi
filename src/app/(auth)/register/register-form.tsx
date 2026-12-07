@@ -1,0 +1,102 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState } from "react";
+import { Field } from "@/components/forms/field";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { registerAction } from "../actions";
+
+export function RegisterForm() {
+  const [state, formAction, pending] = useActionState(registerAction, {});
+
+  if (state.ok) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Alert variant="success">
+          <p className="font-semibold">Cek email kamu.</p>
+          <p>
+            Kami kirim link verifikasi ke <span className="font-semibold">{state.email}</span>. Link berlaku
+            24 jam. Tidak ada di inbox? Cek folder spam atau promosi.
+          </p>
+        </Alert>
+        <Button asChild variant="outline">
+          <Link href="/login">Ke halaman masuk</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const fe = state.fieldErrors ?? {};
+  return (
+    <form action={formAction} className="flex flex-col gap-4" noValidate>
+      {state.formError ? <Alert variant="error">{state.formError}</Alert> : null}
+      <Field id="name" name="name" label="Nama" autoComplete="name" required error={fe.name} />
+      <Field
+        id="email"
+        name="email"
+        type="email"
+        label="Email"
+        autoComplete="email"
+        inputMode="email"
+        required
+        error={fe.email}
+      />
+      <Field
+        id="password"
+        name="password"
+        type="password"
+        label="Password"
+        autoComplete="new-password"
+        hint="Minimal 10 karakter, kombinasi huruf dan angka."
+        required
+        error={fe.password}
+      />
+      <Field
+        id="confirmPassword"
+        name="confirmPassword"
+        type="password"
+        label="Ulangi password"
+        autoComplete="new-password"
+        required
+        error={fe.confirmPassword}
+      />
+      <div className="flex flex-col gap-1.5">
+        <label className="flex items-start gap-3 text-label font-normal">
+          <input
+            type="checkbox"
+            name="acceptTerms"
+            className="mt-0.5 size-5 shrink-0 accent-[var(--kd-hijau-kedai)]"
+            aria-invalid={fe.acceptTerms ? true : undefined}
+            aria-describedby={fe.acceptTerms ? "acceptTerms-error" : undefined}
+          />
+          <span>
+            Saya setuju dengan{" "}
+            <Link href="/syarat-ketentuan" className="text-primary underline" target="_blank">
+              Syarat & Ketentuan
+            </Link>{" "}
+            dan{" "}
+            <Link href="/kebijakan-refund" className="text-primary underline" target="_blank">
+              Kebijakan Refund
+            </Link>
+            , termasuk bahwa saldo tidak dapat dicairkan.
+          </span>
+        </label>
+        {fe.acceptTerms ? (
+          <p id="acceptTerms-error" className="text-caption text-destructive">
+            {fe.acceptTerms}
+          </p>
+        ) : null}
+      </div>
+      <Button type="submit" disabled={pending} aria-busy={pending}>
+        {pending ? "Mendaftarkan…" : "Daftar"}
+      </Button>
+      <p className="text-center text-label font-normal text-muted-foreground">
+        Sudah punya akun?{" "}
+        <Link href="/login" className="font-semibold text-primary hover:underline">
+          Masuk
+        </Link>
+      </p>
+    </form>
+  );
+}

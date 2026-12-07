@@ -1,0 +1,7 @@
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - prisma
+  - "@sentry/cli"
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver
