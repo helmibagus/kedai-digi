@@ -77,7 +77,6 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
   const source = product.supplierProducts[0] ?? null;
   const descriptionHtml = sanitizeDescription(product.description);
   const url = `${publicSiteUrl()}/produk/${product.slug}`;
-  const [warrantyHead, ...warrantyRest] = (product.warrantyTerms ?? "").split(". ");
 
   // Structured data Product + Offer (PRD 17). `<` di-escape agar aman di dalam <script>.
   const jsonLd = JSON.stringify({
@@ -235,14 +234,8 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
             <InfoRow
               icon={ShieldCheck}
               term="Garansi"
-              value={
-                warrantyHead
-                  ? warrantyHead
-                  : product.warrantyDays > 0
-                    ? `${product.warrantyDays} hari`
-                    : "Tanpa garansi"
-              }
-              hint={warrantyRest.join(". ") || undefined}
+              value="Tanpa garansi"
+              hint="Cek data segera setelah diterima. Pesanan yang gagal diproses dikembalikan ke saldo sesuai Kebijakan Refund."
             />
           </dl>
         </aside>

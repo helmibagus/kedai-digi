@@ -1,5 +1,5 @@
 import sanitizeHtml from "sanitize-html";
-import { cleanText } from "./present";
+import { cleanText, mentionsWarranty } from "./present";
 
 /**
  * Deskripsi supplier berupa HTML bebas (inline style, link ke situs lain, heading besar).
@@ -7,6 +7,19 @@ import { cleanText } from "./present";
  * dibuang dan link dijadikan teks biasa (tidak mengarahkan pembeli ke supplier/pihak lain).
  */
 const ALLOWED = ["p", "br", "ul", "ol", "li", "strong", "em", "h3", "h4"];
+
+/**
+ * Kebijakan toko tanpa garansi: baris/blok berisi janji garansi, penggantian, atau
+ * refund dari supplier dibuang agar pembeli tidak salah paham.
+ */
+function dropWarrantyLines(tag: string, inner: string): string {
+  const text = (h: string) => h.replace(/<[^>]+>/g, " ");
+  if (!mentionsWarranty(text(inner))) return `<${tag}>${inner}</${tag}>`;
+  const kept = inner
+    .split(/<br\s*\/?>/i)
+    .filter((line) => !mentionsWarranty(text(line)) && text(line).trim());
+  return kept.length ? `<${tag}>${kept.join("<br>")}</${tag}>` : "";
+}
 
 export function sanitizeDescription(html: string | null | undefined): string {
   if (!html?.trim()) return "";
@@ -43,6 +56,10 @@ export function sanitizeDescription(html: string | null | undefined): string {
         /<(p|li|h3|h4)>\s*(?:support|contact|contacts|kontak|cs|admin|telegram|whatsapp|wa|discord|email|e-mail)\s*:?\s*(?:or|atau|,)?\s*<\/\1>/gi,
         "",
       )
+      .replace(/<(p|li|h3|h4)>([\s\S]*?)<\/\1>/gi, (_m, tag: string, inner: string) =>
+        dropWarrantyLines(tag, inner),
+      )
+      .replace(/<(ul|ol)>\s*<\/\1>/gi, "")
       .replace(/<p>\s*(<br\s*\/?>\s*)*<\/p>/g, "")
       .replace(/(<br\s*\/?>\s*){3,}/g, "<br><br>")
       .trim()

@@ -48,6 +48,15 @@ function shorten(s: string, max: number): string {
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, "")}…`;
 }
 
+/** Buang catatan garansi dalam kurung di judul: "Gmail Fresh (Warranty 24h)" → "Gmail Fresh". */
+function stripWarrantyNote(s: string): string {
+  const out = s
+    .replace(/\s*[([{][^)\]}]*[)\]}]/g, (m) => (mentionsWarranty(m) ? "" : m))
+    .replace(/\s+/g, " ")
+    .trim();
+  return out || s;
+}
+
 export type PresentedName = { title: string; tags: string[] };
 
 /**
@@ -73,13 +82,13 @@ export function presentName(raw: string): PresentedName {
   }
 
   const [first, ...rest] = parts;
-  const title = shorten(first!, MAX_TITLE);
+  const title = shorten(stripWarrantyNote(first!), MAX_TITLE);
   const seen = new Set([title.toLowerCase()]);
   const tags: string[] = [];
   for (const part of rest) {
     const tag = shorten(calmCaps(part), MAX_TAG);
     const key = tag.toLowerCase();
-    if (tag.length < 2 || seen.has(key)) continue;
+    if (tag.length < 2 || seen.has(key) || mentionsWarranty(tag)) continue;
     seen.add(key);
     tags.push(tag);
     if (tags.length === MAX_TAGS) break;
@@ -112,12 +121,16 @@ export function stockLabel(stock: number | null | undefined): { text: string; to
   return { text: `Stok ${stock}`, tone: "ok" };
 }
 
-/** Garansi supplier dalam jam → teks ramah. */
-export function warrantyText(hours: number | null | undefined): string | null {
-  if (!hours || hours <= 0) return null;
-  if (hours < 24) return `${hours} jam`;
-  const days = Math.floor(hours / 24);
-  return hours % 24 === 0 ? `${days} hari` : `${days} hari ${hours % 24} jam`;
+/**
+ * Kebijakan toko: semua produk dijual TANPA garansi, apa pun janji supplier.
+ * Klaim garansi/penggantian/refund dari supplier dibuang dari judul, label, dan deskripsi.
+ */
+export const WARRANTY_CLAIM =
+  /\b(?:warrant(?:y|ies|ied)?|garansi|bergaransi|guarantee[ds]?|guaranty|re-?placements?|refund(?:s|able|ed)?|penggantian|ganti\s+(?:baru|akun)|money\s*back)\b/i;
+
+/** True bila teks berisi janji garansi/penggantian. */
+export function mentionsWarranty(text: string): boolean {
+  return WARRANTY_CLAIM.test(text);
 }
 
 /**
@@ -126,5 +139,6 @@ export function warrantyText(hours: number | null | undefined): string | null {
  */
 export function presentProduct(p: { name: string; highlights?: string[] | null }): PresentedName {
   const named = presentName(p.name);
-  return p.highlights?.length ? { title: named.title, tags: p.highlights } : named;
+  const highlights = p.highlights?.filter((h) => !mentionsWarranty(h));
+  return highlights?.length ? { title: named.title, tags: highlights } : named;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { presentCategory, presentName, stockLabel, warrantyText } from "./present";
+import { mentionsWarranty, presentCategory, presentName, presentProduct, stockLabel } from "./present";
 import { plainSummary, sanitizeDescription } from "./rich-text";
 
 describe("presentName", () => {
@@ -45,7 +45,7 @@ describe("presentName", () => {
   });
 });
 
-describe("presentCategory / stockLabel / warrantyText", () => {
+describe("presentCategory / stockLabel", () => {
   it("drops supplier group prefixes", () => {
     expect(presentCategory("Accounts-Instagram")).toBe("Instagram");
     expect(presentCategory("Email-Outlook")).toBe("Outlook");
@@ -63,13 +63,6 @@ describe("presentCategory / stockLabel / warrantyText", () => {
     expect(stockLabel(248)).toEqual({ text: "Stok 248", tone: "ok" });
     expect(stockLabel(4995)).toEqual({ text: "Stok 999+", tone: "ok" });
     expect(stockLabel(null).tone).toBe("unknown");
-  });
-
-  it("formats warranty hours", () => {
-    expect(warrantyText(0)).toBeNull();
-    expect(warrantyText(12)).toBe("12 jam");
-    expect(warrantyText(48)).toBe("2 hari");
-    expect(warrantyText(30)).toBe("1 hari 6 jam");
   });
 });
 
@@ -109,5 +102,39 @@ describe("sanitizeDescription", () => {
     expect(plainSummary("<p>✅ All inclusive:<br>2FA, API</p><p>Fast&nbsp;delivery</p>", 40)).toBe(
       "All inclusive: 2FA, API Fast delivery",
     );
+  });
+});
+
+describe("kebijakan tanpa garansi", () => {
+  it("recognises warranty/replacement/refund claims but not ordinary text", () => {
+    for (const t of [
+      "Warranty 24h",
+      "48 hours guarantee",
+      "Garansi 30 hari",
+      "Free replacement",
+      "Refundable",
+      "ganti baru bila mati",
+    ])
+      expect(mentionsWarranty(t), t).toBe(true);
+    for (const t of ["Password bisa diganti", "Recovery email included", "Fresh account"])
+      expect(mentionsWarranty(t), t).toBe(false);
+  });
+
+  it("drops warranty tags and bracketed notes from names", () => {
+    expect(presentName("Gmail Fresh (Warranty 24h) | Phone Verified | 7 Days Replacement")).toEqual({
+      title: "Gmail Fresh",
+      tags: ["Phone Verified"],
+    });
+    expect(presentProduct({ name: "X", highlights: ["Garansi 7 hari", "Login via email"] }).tags).toEqual([
+      "Login via email",
+    ]);
+  });
+
+  it("removes warranty lines from descriptions", () => {
+    const html = sanitizeDescription(
+      "<p>Akun siap pakai.<br>Warranty: 3 days, replacement only.</p><ul><li>Login via cookies</li><li>Free replacement 24h</li></ul><p>Refund if invalid.</p>",
+    );
+    expect(html).toBe("<p>Akun siap pakai.</p><ul><li>Login via cookies</li></ul>");
+    expect(sanitizeDescription("<ul><li>Garansi 30 hari</li></ul>")).toBe("");
   });
 });
