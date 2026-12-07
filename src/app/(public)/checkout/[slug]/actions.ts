@@ -1,0 +1,61 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth/session";
+import { getLogger } from "@/lib/observability/logger";
+import { placeWalletOrder } from "@/lib/orders/checkout";
+import { processNewOrder } from "@/lib/orders/fulfillment";
+
+const log = getLogger({ module: "checkout-action" });
+
+const schema = z.object({
+  slug: z.string().regex(/^[a-z0-9-]{1,200}$/),
+  quantity: z.coerce.number().int().min(1).max(1000),
+  unitPrice: z.string().regex(/^\d{1,12}$/),
+  idempotencyKey: z.string().uuid(),
+  ack: z.literal("on"),
+});
+
+/**
+ * Konfirmasi pembelian dengan saldo. Pesanan dibuat & saldo dipotong atomik, lalu dikirim
+ * ke supplier dan ditunggu sebentar supaya produk otomatis langsung tampil selesai.
+ */
+export async function confirmCheckoutAction(formData: FormData) {
+  const raw = {
+    slug: formData.get("slug"),
+    quantity: formData.get("quantity"),
+    unitPrice: formData.get("unitPrice"),
+    idempotencyKey: formData.get("idempotencyKey"),
+    ack: formData.get("ack"),
+  };
+  const slug = typeof raw.slug === "string" ? raw.slug : "";
+  const user = await requireUser(`/checkout/${slug}`);
+  const parsed = schema.safeParse(raw);
+  const back = (galat: string): never =>
+    redirect(
+      `/checkout/${encodeURIComponent(slug)}?jumlah=${encodeURIComponent(String(raw.quantity ?? "1"))}&galat=${galat}`,
+    );
+  if (!parsed.success) back(raw.ack === "on" ? "tidak-valid" : "setuju");
+  const input = parsed.data!;
+
+  const result = await placeWalletOrder({
+    userId: user.id,
+    slug: input.slug,
+    quantity: input.quantity,
+    expectedUnitPrice: BigInt(input.unitPrice),
+    idempotencyKey: input.idempotencyKey,
+  });
+  if (!result.ok) back(result.code);
+  const ok = result as Extract<typeof result, { ok: true }>;
+
+  if (ok.supplierOrderId) {
+    try {
+      await processNewOrder(ok.supplierOrderId, { waitMs: 6_000 });
+    } catch (error) {
+      // Pesanan & pembayaran sudah tercatat; cron/halaman pesanan melanjutkan prosesnya.
+      log.error({ err: error, orderNumber: ok.orderNumber }, "proses pesanan setelah checkout gagal");
+    }
+  }
+  redirect(`/dashboard/pesanan/${ok.orderNumber}`);
+}

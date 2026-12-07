@@ -28,6 +28,8 @@ async function DepositContent({ searchParams }: Pick<PageProps<"/dashboard/depos
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const error = one(sp.galat)?.slice(0, 120);
   const notice = one(sp.pesan);
+  // Dari checkout: nominal kekurangan saldo diisi otomatis.
+  const suggested = /^\d{4,9}$/.test(one(sp.nominal) ?? "") ? one(sp.nominal) : undefined;
   const available = config.qrisEnabled && getPaymentAdapter() !== null;
   const presets = DEPOSIT_PRESETS.filter((p) => p >= config.minDeposit && p <= config.maxDeposit);
 
@@ -81,7 +83,14 @@ async function DepositContent({ searchParams }: Pick<PageProps<"/dashboard/depos
           <label htmlFor="custom" className="text-label">
             Atau nominal lain
           </label>
-          <Input id="custom" name="custom" inputMode="numeric" placeholder="mis. 75000" maxLength={12} />
+          <Input
+            id="custom"
+            name="custom"
+            inputMode="numeric"
+            placeholder="mis. 75000"
+            maxLength={12}
+            defaultValue={suggested}
+          />
           <span className="text-caption text-muted-foreground">
             Minimal {formatRupiah(config.minDeposit)}, maksimal {formatRupiah(config.maxDeposit)} per
             transaksi dan {formatRupiah(config.dailyMaxPerUser)} per hari. Ada kode unik beberapa rupiah yang

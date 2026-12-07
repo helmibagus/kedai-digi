@@ -1,0 +1,37 @@
+"use server";
+
+import { headers } from "next/headers";
+import { z } from "zod";
+import { hit } from "@/lib/auth/rate-limit";
+import { requireUser } from "@/lib/auth/session";
+import { getLogger } from "@/lib/observability/logger";
+import { DeliveryAccessError, revealDelivery } from "@/lib/orders/delivery";
+
+const log = getLogger({ module: "delivery-reveal" });
+
+export type RevealResult =
+  | { ok: true; accounts: string[]; files: Array<{ id: string; name: string; size: number | null }> }
+  | { ok: false; error: string };
+
+/** Pemilik pesanan membuka data pesanannya; setiap pembukaan tercatat (PRD 6.6). */
+export async function revealDeliveryAction(orderItemId: string): Promise<RevealResult> {
+  const user = await requireUser("/dashboard/pesanan");
+  if (!z.string().uuid().safeParse(orderItemId).success) return { ok: false, error: "Tidak valid" };
+  const limit = await hit(`reveal:${user.id}`, { limit: 30, windowSec: 600 });
+  if (!limit.ok) return { ok: false, error: "Terlalu sering membuka data. Coba lagi beberapa menit lagi." };
+  const h = await headers();
+  try {
+    const data = await revealDelivery({
+      orderItemId,
+      viewerId: user.id,
+      mode: "owner",
+      ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip"),
+      userAgent: h.get("user-agent"),
+    });
+    return { ok: true, accounts: data.accounts, files: data.files };
+  } catch (error) {
+    if (error instanceof DeliveryAccessError) return { ok: false, error: error.message };
+    log.error({ err: error, orderItemId }, "gagal membuka data pesanan");
+    return { ok: false, error: "Data tidak bisa dibuka. Coba lagi atau hubungi CS." };
+  }
+}

@@ -1,5 +1,5 @@
 import "server-only";
-import type { RefundType, TransactionDirection } from "@/generated/prisma/client";
+import type { Prisma, RefundType, TransactionDirection } from "@/generated/prisma/client";
 import { writeAuditLog } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { getLogger } from "@/lib/observability/logger";
@@ -412,7 +412,7 @@ export class RefundError extends Error {
  * refund yang sama tidak pernah dibayar dua kali. Total refund per item tidak boleh
  * melebihi nilai item.
  */
-export async function refundOrderItemToWallet(input: {
+export type RefundInput = {
   orderItemId: string;
   amount: bigint;
   reason: string;
@@ -420,64 +420,73 @@ export async function refundOrderItemToWallet(input: {
   referenceKey: string;
   requestedById?: string | null;
   approvedById?: string | null;
-}) {
+};
+
+/**
+ * Refund item pesanan ke wallet. Idempoten per `referenceKey`; total refund per item
+ * tidak bisa melebihi nilai item. Bisa dijalankan di dalam transaksi pemanggil (`tx`)
+ * agar perubahan status pesanan dan refund terjadi atomik.
+ */
+export async function refundOrderItemToWallet(input: RefundInput, tx?: Prisma.TransactionClient) {
   if (input.amount <= 0n) throw new RefundError("Nominal refund harus lebih dari 0");
-  return db.$transaction(async (tx) => {
-    const existing = await tx.refund.findUnique({ where: { referenceKey: input.referenceKey } });
-    if (existing) return { refund: existing, applied: false as const };
+  return tx ? refundInTx(tx, input) : db.$transaction((t) => refundInTx(t, input));
+}
 
-    const itemRows = await tx.$queryRaw<Array<{ id: string }>>`
+async function refundInTx(tx: Prisma.TransactionClient, input: RefundInput) {
+  const existing = await tx.refund.findUnique({ where: { referenceKey: input.referenceKey } });
+  if (existing) return { refund: existing, applied: false as const };
+
+  const itemRows = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id" FROM "OrderItem" WHERE "id" = ${input.orderItemId}::uuid FOR UPDATE`;
-    if (!itemRows.length) throw new RefundError("Item pesanan tidak ditemukan");
-    const item = await tx.orderItem.findUniqueOrThrow({
-      where: { id: input.orderItemId },
-      select: { unitPrice: true, quantity: true, order: { select: { userId: true } } },
-    });
-    const total = item.unitPrice * BigInt(item.quantity);
-    const refunded = await tx.refund.aggregate({
-      where: { orderItemId: input.orderItemId, status: "COMPLETED" },
-      _sum: { amount: true },
-    });
-    const already = refunded._sum.amount ?? 0n;
-    if (already + input.amount > total) {
-      throw new RefundError(`Refund melebihi nilai item (sudah Rp${already} dari Rp${total})`);
-    }
-
-    const refund = await tx.refund.create({
-      data: {
-        orderItemId: input.orderItemId,
-        amount: input.amount,
-        reason: input.reason.slice(0, 500),
-        type: input.type,
-        status: "COMPLETED",
-        referenceKey: input.referenceKey,
-        requestedById: input.requestedById ?? null,
-        approvedById: input.approvedById ?? null,
-      },
-    });
-    const posted = await postToWallet(tx, {
-      userId: item.order.userId,
-      type: "REFUND",
-      direction: "CREDIT",
-      amount: input.amount,
-      referenceType: "Refund",
-      referenceId: refund.id,
-      createdById: input.approvedById ?? input.requestedById ?? null,
-      note: input.reason,
-    });
-    const linked = await tx.refund.update({
-      where: { id: refund.id },
-      data: { walletTransactionId: posted.transaction.id },
-    });
-    await writeAuditLog({
-      tx,
-      actorId: input.approvedById ?? input.requestedById ?? null,
-      action: "wallet.refund",
-      entityType: "Refund",
-      entityId: refund.id,
-      after: { orderItemId: input.orderItemId, amount: input.amount.toString(), type: input.type },
-      reason: input.reason,
-    });
-    return { refund: linked, applied: true as const };
+  if (!itemRows.length) throw new RefundError("Item pesanan tidak ditemukan");
+  const item = await tx.orderItem.findUniqueOrThrow({
+    where: { id: input.orderItemId },
+    select: { unitPrice: true, quantity: true, order: { select: { userId: true } } },
   });
+  const total = item.unitPrice * BigInt(item.quantity);
+  const refunded = await tx.refund.aggregate({
+    where: { orderItemId: input.orderItemId, status: "COMPLETED" },
+    _sum: { amount: true },
+  });
+  const already = refunded._sum.amount ?? 0n;
+  if (already + input.amount > total) {
+    throw new RefundError(`Refund melebihi nilai item (sudah Rp${already} dari Rp${total})`);
+  }
+
+  const refund = await tx.refund.create({
+    data: {
+      orderItemId: input.orderItemId,
+      amount: input.amount,
+      reason: input.reason.slice(0, 500),
+      type: input.type,
+      status: "COMPLETED",
+      referenceKey: input.referenceKey,
+      requestedById: input.requestedById ?? null,
+      approvedById: input.approvedById ?? null,
+    },
+  });
+  const posted = await postToWallet(tx, {
+    userId: item.order.userId,
+    type: "REFUND",
+    direction: "CREDIT",
+    amount: input.amount,
+    referenceType: "Refund",
+    referenceId: refund.id,
+    createdById: input.approvedById ?? input.requestedById ?? null,
+    note: input.reason,
+  });
+  const linked = await tx.refund.update({
+    where: { id: refund.id },
+    data: { walletTransactionId: posted.transaction.id },
+  });
+  await writeAuditLog({
+    tx,
+    actorId: input.approvedById ?? input.requestedById ?? null,
+    action: "wallet.refund",
+    entityType: "Refund",
+    entityId: refund.id,
+    after: { orderItemId: input.orderItemId, amount: input.amount.toString(), type: input.type },
+    reason: input.reason,
+  });
+  return { refund: linked, applied: true as const };
 }

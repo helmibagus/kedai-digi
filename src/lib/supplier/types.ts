@@ -19,6 +19,23 @@ export type SupplierBalance = { amount: string; currency: string };
 
 export type SupplierStock = { stock: number; available: boolean };
 
+/** Status pesanan supplier yang sudah dinormalisasi. */
+export type SupplierOrderState = "pending" | "processing" | "completed" | "partial" | "canceled";
+
+export type SupplierOrderStatus = {
+  state: SupplierOrderState;
+  /** Status mentah dari supplier (untuk ditampilkan ke admin). */
+  rawStatus: string;
+  /** Unit yang belum diproses (dasar refund parsial). */
+  remains: number | null;
+  /** Data yang dikirim (mis. "user:pass" per akun). RAHASIA: jangan pernah dicatat. */
+  accounts: string[];
+  /** File hasil pesanan (diunduh lewat adapter). */
+  files: Array<{ id: string; name: string; size: number | null }>;
+};
+
+export type PlacedSupplierOrder = { externalOrderId: string; charge: string | null };
+
 export interface SupplierAdapter {
   /** Kode unik, sama dengan Supplier.code di database. */
   readonly code: string;
@@ -30,6 +47,15 @@ export interface SupplierAdapter {
   getBalance(): Promise<SupplierBalance>;
   /** Stok terkini satu produk; opsional (tidak semua supplier mendukung). */
   getStock?(externalId: string): Promise<SupplierStock>;
+  /**
+   * Buat pesanan. TIDAK BOLEH diulang otomatis: supplier tidak menyediakan kunci
+   * idempotensi, jadi request yang mungkin sudah sampai harus dianggap "tidak diketahui".
+   * Error dengan code "UNKNOWN_OUTCOME" = hasil tidak pasti (timeout/putus/5xx).
+   */
+  placeOrder?(input: { externalId: string; quantity: number }): Promise<PlacedSupplierOrder>;
+  getOrderStatus?(externalOrderId: string): Promise<SupplierOrderStatus>;
+  /** Unduh file hasil pesanan (ZIP). */
+  downloadOrderFile?(externalOrderId: string, fileId: string): Promise<Response>;
 }
 
 export class SupplierError extends Error {

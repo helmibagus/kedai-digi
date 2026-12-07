@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HStockPlusAdapter, mapProduct, type ApiLogEntry } from "./hstockplus";
+import { HStockPlusAdapter, mapProduct, normalizeOrderState, type ApiLogEntry } from "./hstockplus";
 import { SupplierError } from "./types";
 
 type Call = { body: URLSearchParams };
@@ -160,5 +160,68 @@ describe("HStockPlusAdapter", () => {
     // Hanya kegagalan yang dicatat.
     expect(logs.map((l) => l.error)).toEqual(["Service not found"]);
     await expect(adapter.getStock("12; drop")).rejects.toThrow(/tidak valid/);
+  });
+});
+
+describe("HStockPlusAdapter orders", () => {
+  it("places an order once and returns the supplier order id", async () => {
+    const { adapter, calls } = fakeApi([
+      { body: { order: 23501, entityType: "product", charge: "22.5000" } },
+    ]);
+    await expect(adapter.placeOrder({ externalId: "110469", quantity: 2 })).resolves.toEqual({
+      externalOrderId: "23501",
+      charge: "22.5000",
+    });
+    expect(calls[0]!.body.get("action")).toBe("add");
+    expect(calls[0]!.body.get("quantity")).toBe("2");
+  });
+
+  it("never retries add: a timeout or 5xx is UNKNOWN_OUTCOME, an API error is a definite failure", async () => {
+    const t = fakeApi([Object.assign(new Error("t"), { name: "TimeoutError" }), { body: { order: 1 } }]);
+    await expect(t.adapter.placeOrder({ externalId: "1", quantity: 1 })).rejects.toMatchObject({
+      options: { code: "UNKNOWN_OUTCOME" },
+    });
+    expect(t.calls).toHaveLength(1);
+
+    const s = fakeApi([{ status: 502, body: "bad gateway" }]);
+    await expect(s.adapter.placeOrder({ externalId: "1", quantity: 1 })).rejects.toMatchObject({
+      options: { code: "UNKNOWN_OUTCOME" },
+    });
+
+    const e = fakeApi([{ body: { error: "Insufficient balance" } }]);
+    const err = await e.adapter.placeOrder({ externalId: "1", quantity: 1 }).catch((x: unknown) => x);
+    expect(err).toBeInstanceOf(SupplierError);
+    expect((err as SupplierError).options.code).toBe("API_ERROR");
+  });
+
+  it("maps order status and keeps delivered accounts out of the API log", async () => {
+    const { adapter, logs } = fakeApi([
+      {
+        body: {
+          status: "Partial",
+          charge: "1.0",
+          remains: 1,
+          currency: "USD",
+          accounts: ["user1:SANGAT-RAHASIA"],
+          files: [{ id: "f1", name: "data.zip", size: 2048 }],
+        },
+      },
+    ]);
+    const s = await adapter.getOrderStatus("23501");
+    expect(s).toMatchObject({ state: "partial", remains: 1, accounts: ["user1:SANGAT-RAHASIA"] });
+    expect(s.files).toEqual([{ id: "f1", name: "data.zip", size: 2048 }]);
+    expect(JSON.stringify(logs)).not.toContain("SANGAT-RAHASIA");
+    expect(logs[0]!.responseSummary).toMatchObject({ accounts: 1, files: 1 });
+  });
+});
+
+describe("normalizeOrderState", () => {
+  it("maps documented statuses", () => {
+    expect(normalizeOrderState("Pending")).toBe("pending");
+    expect(normalizeOrderState("In progress")).toBe("processing");
+    expect(normalizeOrderState("Completed")).toBe("completed");
+    expect(normalizeOrderState("Partial")).toBe("partial");
+    expect(normalizeOrderState("Canceled")).toBe("canceled");
+    expect(normalizeOrderState("Something new")).toBe("processing");
   });
 });

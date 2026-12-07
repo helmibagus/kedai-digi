@@ -18,6 +18,7 @@ import { ProductLogo } from "@/components/catalog/product-logo";
 import { Breadcrumbs, Storefront } from "@/components/catalog/storefront";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { publicSiteUrl } from "@/lib/brand";
 import { getLiveStock } from "@/lib/catalog/live-stock";
 import { presentCategory, presentName, presentProduct } from "@/lib/catalog/present";
@@ -201,18 +202,33 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
               )}
             </div>
             <p className="text-caption text-muted-foreground">
-              Harga final, sudah termasuk biaya. Bayar pakai QRIS.
+              Harga final, sudah termasuk biaya. Dibayar dengan saldo Kedai Digi (isi saldo via QRIS).
             </p>
-            <Button size="lg" disabled aria-describedby="checkout-info">
-              Beli sekarang
-            </Button>
-            <p id="checkout-info" className="text-caption text-muted-foreground">
-              Checkout dengan QRIS segera hadir.{" "}
-              <Link href="/register" className="underline">
-                Daftar dulu
-              </Link>{" "}
-              supaya siap belanja saat dibuka.
-            </p>
+            {/* Form GET biasa: halaman produk tetap statis; cek login, stok, dan saldo di /checkout. */}
+            <form action={`/checkout/${product.slug}`} className="flex flex-col gap-3">
+              {product.maxQty > product.minQty ? (
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="jumlah" className="text-label">
+                    Jumlah
+                  </label>
+                  <Input
+                    id="jumlah"
+                    name="jumlah"
+                    type="number"
+                    inputMode="numeric"
+                    min={product.minQty}
+                    max={Math.min(product.maxQty, 50)}
+                    defaultValue={product.minQty}
+                    className="w-24 text-center"
+                  />
+                </div>
+              ) : (
+                <input type="hidden" name="jumlah" value={product.minQty} />
+              )}
+              <Button type="submit" size="lg" disabled={!source}>
+                {source ? "Beli sekarang" : "Stok habis"}
+              </Button>
+            </form>
           </div>
 
           <dl className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5 text-body">

@@ -1,5 +1,16 @@
 import type { SupplierCatalogItem } from "@/lib/catalog/sync-rules";
-import type { CatalogPage, SupplierAdapter, SupplierBalance } from "./types";
+import { randomBytes } from "node:crypto";
+import type {
+  CatalogPage,
+  PlacedSupplierOrder,
+  SupplierAdapter,
+  SupplierBalance,
+  SupplierOrderStatus,
+} from "./types";
+
+/** Pesanan tiruan (per proses). Development saja. */
+const MOCK_ORDERS = new Map<string, { quantity: number }>();
+let mockSeq = 9000;
 
 /**
  * Supplier tiruan untuk development, test, dan demo (PRD §13: dev memakai mock supplier).
@@ -144,5 +155,26 @@ export class MockSupplierAdapter implements SupplierAdapter {
 
   async getBalance(): Promise<SupplierBalance> {
     return { amount: "1250000", currency: "IDR" };
+  }
+
+  async placeOrder(input: { externalId: string; quantity: number }): Promise<PlacedSupplierOrder> {
+    const id = String(++mockSeq);
+    MOCK_ORDERS.set(id, { quantity: input.quantity });
+    return { externalOrderId: id, charge: null };
+  }
+
+  async getOrderStatus(externalOrderId: string): Promise<SupplierOrderStatus> {
+    const o = MOCK_ORDERS.get(externalOrderId);
+    if (!o) return { state: "processing", rawStatus: "In progress", remains: null, accounts: [], files: [] };
+    return {
+      state: "completed",
+      rawStatus: "Completed",
+      remains: 0,
+      accounts: Array.from(
+        { length: o.quantity },
+        (_, i) => `demo${externalOrderId}-${i + 1}@contoh.id:${randomBytes(6).toString("base64url")}`,
+      ),
+      files: [],
+    };
   }
 }

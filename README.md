@@ -108,6 +108,23 @@ diganti/ditambah gateway lain tanpa mengubah alur deposit.
   pelanggan per hari, maksimal 3 deposit menunggu bayar.
 - Binance Pay & crypto (PRD §7.3–7.4): belum didaftarkan (feature flag OFF).
 
+## Pesanan (checkout saldo → HStockPlus)
+
+- Checkout `/checkout/[slug]`: harga, stok realtime, dan saldo dicek ulang di server; pelanggan wajib
+  menyetujui "tanpa garansi". Order + item (snapshot harga & modal) + invoice + debit saldo dibuat dalam
+  satu transaksi; klik ganda aman (idempotency key).
+- Pengiriman ke supplier **tepat sekali** (`SupplierOrder` QUEUED → SENDING, tidak pernah diulang
+  otomatis karena HStockPlus tidak punya kunci idempotensi):
+  - ditolak supplier → FAILED + refund penuh otomatis;
+  - timeout/putus → **UNKNOWN**, tanpa refund sampai admin mengecek di dashboard HStockPlus lalu
+    "Hubungkan nomor pesanan" atau "gagal & refund" (Admin → Pesanan);
+  - Partial → refund unit yang tidak terproses.
+- Data akun disimpan terenkripsi AES-256-GCM (konteks per item), tersamar sampai pelanggan menekan
+  "Lihat data"; setiap pembukaan tercatat di `DeliveryAccessLog`. SUPER_ADMIN bisa membuka untuk support
+  dengan alasan + re-auth (AuditLog). Data akun tidak pernah masuk ApiLog, log aplikasi, atau email.
+- Status supplier diperbarui saat halaman pesanan dibuka (`after()` + auto-refresh), tombol admin, dan
+  cron harian (`orders-sync`). Paket Vercel Pro memungkinkan cron 5 menit sesuai PRD §12.
+
 ## Database & migrasi
 
 Migrasi ada di `prisma/migrations` dan sudah diterapkan ke Supabase project `kedai-digi`.
