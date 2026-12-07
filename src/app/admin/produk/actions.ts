@@ -11,8 +11,9 @@ import {
   updateCategory,
 } from "@/lib/catalog/curation";
 import { revalidateCatalog } from "@/lib/catalog/revalidate";
+import { refreshUsdRate, setFxAuto } from "@/lib/catalog/fx";
 import { latestFxRate } from "@/lib/catalog/settings";
-import { syncCatalog } from "@/lib/catalog/sync";
+import { SyncInProgressError, syncCatalog } from "@/lib/catalog/sync";
 import { writeAuditLog } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { getLogger } from "@/lib/observability/logger";
@@ -103,6 +104,7 @@ export async function syncNowAction(formData: FormData) {
     redirect(withNotice(back, summary.done ? "sinkron-selesai" : "sinkron-lanjut", summary.processed));
   } catch (error) {
     unstable_rethrow(error);
+    if (error instanceof SyncInProgressError) redirect(withNotice(back, "sinkron-berjalan"));
     log.error({ err: error }, "sinkronisasi manual gagal");
     redirect(withNotice(back, "sinkron-gagal"));
   }
@@ -190,5 +192,15 @@ export async function setUsdRateAction(formData: FormData) {
       after: { USD_IDR: parsed.data },
     });
   });
+  // Kurs manual tidak boleh ditimpa pembaruan otomatis berikutnya.
+  await setFxAuto(false, user.id);
   redirect("/admin/kategori?pesan=kurs-disimpan");
+}
+
+/** Ambil kurs terbaru sekarang dan aktifkan lagi mode otomatis. */
+export async function refreshFxAction() {
+  const user = await requirePermissionOrThrow("pricing.manage");
+  await setFxAuto(true, user.id);
+  const status = await refreshUsdRate({ actorId: user.id, force: true });
+  redirect(`/admin/kategori?pesan=${status.ok ? "kurs-otomatis" : "kurs-otomatis-gagal"}`);
 }

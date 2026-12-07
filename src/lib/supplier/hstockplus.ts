@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import type { SupplierCatalogItem } from "@/lib/catalog/sync-rules";
 import { SupplierError, type CatalogPage, type SupplierAdapter, type SupplierBalance } from "./types";
@@ -193,6 +194,9 @@ export class HStockPlusAdapter implements SupplierAdapter {
           error = new SupplierError(`HTTP ${res.status}`, { retryable: false, status: res.status });
         }
       } catch (e) {
+        // Saat prerender selesai, Next.js sengaja menolak fetch yang masih berjalan. Itu
+        // bukan kegagalan supplier: teruskan ke Next.js, jangan dicatat atau di-retry.
+        unstable_rethrow(e);
         const timeout = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
         error = new SupplierError(timeout ? "timeout" : "gagal terhubung", {
           retryable: true,

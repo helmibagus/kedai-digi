@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { revalidateCatalog } from "@/lib/catalog/revalidate";
+import { refreshUsdRate } from "@/lib/catalog/fx";
 import { latestFxRate } from "@/lib/catalog/settings";
-import { syncCatalog } from "@/lib/catalog/sync";
+import { SyncInProgressError, syncCatalog } from "@/lib/catalog/sync";
 import { safeEqual } from "@/lib/crypto/hash";
 import { env } from "@/lib/env";
 import { getLogger } from "@/lib/observability/logger";
@@ -27,6 +28,8 @@ export async function GET(request: Request) {
   }
 
   const requestId = request.headers.get("x-vercel-id") ?? undefined;
+  // Perbarui kurs dulu (bila mode otomatis), agar harga dihitung dengan kurs hari ini.
+  const fx = await refreshUsdRate();
   const adapter = getSupplierAdapter({ requestId });
   if (!adapter) return json({ data: { skipped: "supplier belum dikonfigurasi" } });
   if (adapter.currency !== "IDR" && !(await latestFxRate(adapter.currency))) {
@@ -37,8 +40,9 @@ export async function GET(request: Request) {
   try {
     const summary = await syncCatalog(adapter, { timeBudgetMs: 50_000, requestId });
     revalidateCatalog({ immediate: false });
-    return json({ data: summary });
+    return json({ data: { ...summary, fx: fx.message } });
   } catch (error) {
+    if (error instanceof SyncInProgressError) return json({ data: { skipped: error.message } });
     log.error({ err: error }, "sinkronisasi terjadwal gagal");
     return json({ error: { code: "SYNC_FAILED", message: "Sinkronisasi gagal" } }, 502);
   }

@@ -179,4 +179,26 @@ suite("catalog sync (integration)", () => {
     expect(count("catalog.product.price_reject")).toBe(1);
     expect(count("catalog.category.update")).toBe(2);
   });
+
+  it("never runs two syncs for the same supplier at once, and releases the lock afterwards", async () => {
+    const { syncCatalog, MockSupplierAdapter } = mod;
+    const { SyncInProgressError } = await import("@/lib/catalog/sync");
+    // Adapter lambat agar dua sinkronisasi pasti tumpang tindih.
+    class SlowAdapter extends MockSupplierAdapter {
+      override async listCatalog(cursor: string | null) {
+        await new Promise((r) => setTimeout(r, 300));
+        return super.listCatalog(cursor);
+      }
+    }
+    const results = await Promise.allSettled([
+      syncCatalog(new SlowAdapter(), { timeBudgetMs: 2_000 }),
+      syncCatalog(new SlowAdapter(), { timeBudgetMs: 2_000 }),
+    ]);
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(SyncInProgressError);
+    // Setelah selesai, kunci dilepas dan sinkronisasi berikutnya boleh jalan.
+    await expect(syncCatalog(new MockSupplierAdapter(), { timeBudgetMs: 2_000 })).resolves.toBeTruthy();
+  });
 });

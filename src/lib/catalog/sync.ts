@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -28,6 +29,39 @@ export type SyncSummary = {
 };
 
 const cursorKey = (code: string) => `sync:catalog:cursor:${code}`;
+const lockKey = (code: string) => `sync:catalog:lock:${code}`;
+
+/** Sinkronisasi lain untuk supplier yang sama sedang berjalan. */
+export class SyncInProgressError extends Error {
+  constructor() {
+    super("sinkronisasi lain sedang berjalan");
+    this.name = "SyncInProgressError";
+  }
+}
+
+/**
+ * Kunci per supplier (lease) agar dua sinkronisasi tidak berjalan bersamaan dan berebut
+ * jatah rate limit supplier. Atomik lewat INSERT … ON CONFLICT … WHERE; lease kedaluwarsa
+ * sendiri bila proses mati di tengah jalan. Waktu dibandingkan memakai jam aplikasi,
+ * bukan now() database, agar selisih jam server tidak memengaruhi kunci.
+ */
+async function acquireSyncLock(code: string, leaseMs: number): Promise<string | null> {
+  const owner = randomUUID();
+  const now = new Date();
+  const value = JSON.stringify({ owner, until: new Date(now.getTime() + leaseMs).toISOString() });
+  const rows = await db.$queryRaw<Array<{ key: string }>>`
+    INSERT INTO "SiteSetting" ("key", "value", "updatedAt")
+    VALUES (${lockKey(code)}, ${value}::jsonb, ${now})
+    ON CONFLICT ("key") DO UPDATE SET "value" = EXCLUDED."value", "updatedAt" = EXCLUDED."updatedAt"
+    WHERE ("SiteSetting"."value"->>'until')::timestamptz < ${now}
+    RETURNING "key"`;
+  return rows.length ? owner : null;
+}
+
+async function releaseSyncLock(code: string, owner: string) {
+  await db.$executeRaw`
+    DELETE FROM "SiteSetting" WHERE "key" = ${lockKey(code)} AND "value"->>'owner' = ${owner}`;
+}
 
 export async function syncCatalog(
   adapter: SupplierAdapter,
@@ -35,6 +69,24 @@ export async function syncCatalog(
 ): Promise<SyncSummary> {
   const started = Date.now();
   const budget = options.timeBudgetMs ?? 45_000;
+  // Lease menutup batas waktu fungsi (60 detik) plus cadangan.
+  const lock = await acquireSyncLock(adapter.code, Math.max(budget + 30_000, 90_000));
+  if (!lock) throw new SyncInProgressError();
+  try {
+    return await runSync(adapter, options, started, budget);
+  } finally {
+    await releaseSyncLock(adapter.code, lock).catch((error) =>
+      log.warn({ err: error, supplier: adapter.code }, "gagal melepas kunci sinkronisasi"),
+    );
+  }
+}
+
+async function runSync(
+  adapter: SupplierAdapter,
+  options: { requestId?: string; actorId?: string | null },
+  started: number,
+  budget: number,
+): Promise<SyncSummary> {
   const job = await db.jobRun.create({
     data: { job: `sync-products:${adapter.code}`, requestId: options.requestId },
   });

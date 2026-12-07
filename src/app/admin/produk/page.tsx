@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Pagination } from "@/components/catalog/pagination";
@@ -59,6 +60,10 @@ const NOTICES: Record<string, { tone: "success" | "warning"; text: (n: number) =
   "sinkron-lanjut": {
     tone: "warning",
     text: (n) => `${n} item diproses. Katalog supplier belum habis; tekan Sinkronkan lagi untuk melanjutkan.`,
+  },
+  "sinkron-berjalan": {
+    tone: "warning",
+    text: () => "Sinkronisasi lain sedang berjalan. Tunggu sebentar, lalu muat ulang halaman.",
   },
   "sinkron-gagal": { tone: "warning", text: () => "Sinkronisasi gagal. Detail tercatat di log." },
   "kurs-kosong": {
@@ -206,6 +211,7 @@ async function supplierStatus(adapter: SupplierAdapter): Promise<{ ok: boolean; 
     const b = await adapter.getBalance();
     return { ok: true, text: `${adapter.name} terhubung · saldo ${b.currency} ${b.amount}` };
   } catch (error) {
+    unstable_rethrow(error);
     const reason = error instanceof SupplierError ? error.message : "gagal terhubung";
     return { ok: false, text: `${adapter.name} tidak terhubung: ${reason}` };
   }

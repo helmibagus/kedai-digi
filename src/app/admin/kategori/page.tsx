@@ -7,9 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requirePermission } from "@/lib/auth/session";
 import { listAdminCategories } from "@/lib/catalog/admin-queries";
+import { getFxStatus, isFxAuto } from "@/lib/catalog/fx";
 import { getPricingConfig, latestFxRate } from "@/lib/catalog/settings";
+import { formatDateTimeWib } from "@/lib/format";
 import { formatRupiah } from "@/lib/format";
-import { setUsdRateAction, updateCategoryAction } from "../produk/actions";
+import { refreshFxAction, setUsdRateAction, updateCategoryAction } from "../produk/actions";
 
 export const metadata: Metadata = { title: "Kategori & aturan harga" };
 
@@ -31,10 +33,12 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
   await requirePermission("pricing.manage");
   const sp = await searchParams;
   const pesan = Array.isArray(sp.pesan) ? sp.pesan[0] : sp.pesan;
-  const [categories, config, usdRate] = await Promise.all([
+  const [categories, config, usdRate, fxAuto, fxStatus] = await Promise.all([
     listAdminCategories(),
     getPricingConfig(),
     latestFxRate("USD"),
+    isFxAuto(),
+    getFxStatus(),
   ]);
   const globalRule =
     config.defaultRule.mode === "PERCENT"
@@ -54,7 +58,16 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
 
       {pesan === "kurs-disimpan" ? (
         <Alert variant="success" role="status">
-          Kurs disimpan. Harga baru berlaku pada sinkronisasi berikutnya.
+          Kurs manual disimpan dan mode otomatis dimatikan. Harga baru berlaku pada sinkronisasi berikutnya.
+        </Alert>
+      ) : pesan === "kurs-otomatis" ? (
+        <Alert variant="success" role="status">
+          Kurs otomatis aktif dan sudah diperbarui. Harga baru berlaku pada sinkronisasi berikutnya.
+        </Alert>
+      ) : pesan === "kurs-otomatis-gagal" ? (
+        <Alert variant="warning" role="status">
+          Mode otomatis aktif, tetapi kurs belum bisa diambil sekarang ({fxStatus?.message}). Kurs lama tetap
+          dipakai.
         </Alert>
       ) : pesan === "kurs-tidak-valid" ? (
         <Alert variant="warning" role="status">
@@ -75,23 +88,50 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
         </Alert>
       ) : null}
 
-      <section aria-labelledby="kurs" className="rounded-lg border border-border bg-card p-4">
-        <form action={setUsdRateAction} className="flex flex-wrap items-end gap-3">
+      <section
+        aria-labelledby="kurs"
+        className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h2 id="kurs" className="text-h3">
-              Kurs USD → IDR
+              Kurs USD → IDR{" "}
+              <Badge variant={fxAuto ? "success" : "outline"}>{fxAuto ? "Otomatis" : "Manual"}</Badge>
             </h2>
-            <p className="max-w-xl text-caption text-muted-foreground">
+            <p className="max-w-2xl text-caption text-muted-foreground">
               Harga HStockPlus dalam USD. Modal dihitung dengan kurs ini ditambah buffer{" "}
               {bpsToPercent(config.fxBufferBps)}%.{" "}
               {usdRate
                 ? `Kurs aktif: Rp${Number(usdRate).toLocaleString("id-ID")}.`
-                : "Belum ada kurs — sinkronisasi tidak bisa jalan."}
+                : "Belum ada kurs — sinkronisasi tidak bisa jalan."}{" "}
+              {fxAuto
+                ? "Diperbarui otomatis setiap hari sebelum sinkronisasi, dari data Bank Indonesia via Frankfurter. Perubahan lebih dari 5% ditahan untuk dicek manual."
+                : "Mode manual: kurs tidak berubah sampai kamu mengubahnya."}
             </p>
+            {fxStatus ? (
+              <p
+                className={
+                  fxStatus.ok ? "text-caption text-muted-foreground" : "text-caption text-destructive"
+                }
+              >
+                Pengecekan terakhir {formatDateTimeWib(new Date(fxStatus.checkedAt))}: {fxStatus.message}
+                {fxStatus.date ? ` (data ${fxStatus.date}, ${fxStatus.source})` : ""}.
+              </p>
+            ) : null}
           </div>
+          <form action={refreshFxAction}>
+            <Button type="submit" variant={fxAuto ? "outline" : "secondary"}>
+              {fxAuto ? "Perbarui sekarang" : "Aktifkan kurs otomatis"}
+            </Button>
+          </form>
+        </div>
+        <form
+          action={setUsdRateAction}
+          className="flex flex-wrap items-end gap-3 border-t border-border pt-4"
+        >
           <div className="flex w-40 flex-col gap-1">
             <label htmlFor="kurs-usd" className="text-caption text-muted-foreground">
-              1 USD = Rp
+              Kurs manual: 1 USD = Rp
             </label>
             <Input
               id="kurs-usd"
@@ -102,9 +142,12 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
               defaultValue={usdRate ? String(Math.round(Number(usdRate))) : ""}
             />
           </div>
-          <Button type="submit" variant="secondary">
-            Simpan kurs
+          <Button type="submit" variant="ghost">
+            Simpan kurs manual
           </Button>
+          <span className="text-caption text-muted-foreground">
+            Menyimpan kurs manual mematikan mode otomatis.
+          </span>
         </form>
       </section>
 
