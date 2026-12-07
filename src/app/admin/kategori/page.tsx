@@ -11,7 +11,12 @@ import { getFxStatus, isFxAuto } from "@/lib/catalog/fx";
 import { getPricingConfig, latestFxRate } from "@/lib/catalog/settings";
 import { formatDateTimeWib } from "@/lib/format";
 import { formatRupiah } from "@/lib/format";
-import { refreshFxAction, setUsdRateAction, updateCategoryAction } from "../produk/actions";
+import {
+  refreshFxAction,
+  setUsdRateAction,
+  updateCategoryAction,
+  updateTiersAction,
+} from "../produk/actions";
 
 export const metadata: Metadata = { title: "Kategori & aturan harga" };
 
@@ -40,23 +45,45 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
     isFxAuto(),
     getFxStatus(),
   ]);
-  const globalRule =
-    config.defaultRule.mode === "PERCENT"
-      ? `markup ${bpsToPercent(config.defaultRule.value)}%`
-      : `markup ${formatRupiah(config.defaultRule.value)}`;
+  const tiers = config.tiers;
+  const tierText = tiers
+    .map((t, i) => {
+      const next = tiers[i + 1];
+      const range =
+        i === 0 && next
+          ? `modal < ${formatRupiah(next.minCost)}`
+          : next
+            ? `${formatRupiah(t.minCost)}–${formatRupiah(next.minCost - 1n)}`
+            : i === 0
+              ? "semua modal"
+              : `> ${formatRupiah(t.minCost - 1n)}`;
+      return `${range}: ${bpsToPercent(t.bps)}%`;
+    })
+    .join(" · ");
+  const threeTiers = tiers.length === 3;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-h1">Kategori &amp; aturan harga</h1>
         <p className="max-w-3xl text-body text-muted-foreground">
-          Aturan global: {globalRule}, dibulatkan ke atas {formatRupiah(config.roundingStep)}, margin minimum{" "}
-          {formatRupiah(config.minMargin)} di atas modal + biaya QRIS. Aturan kategori menggantikan aturan
-          global dan berlaku pada sinkronisasi berikutnya.
+          Markup global berjenjang menurut modal ({tierText}), dibulatkan ke atas{" "}
+          {formatRupiah(config.roundingStep)}, margin minimum {formatRupiah(config.minMargin)} di atas modal +
+          biaya QRIS. Aturan kategori menggantikan aturan global. Perubahan berlaku pada sinkronisasi
+          berikutnya.
         </p>
       </div>
 
-      {pesan === "kurs-disimpan" ? (
+      {pesan === "jenjang-disimpan" ? (
+        <Alert variant="success" role="status">
+          Markup berjenjang disimpan. Harga baru berlaku pada sinkronisasi berikutnya; perubahan &gt; 10% pada
+          produk aktif masuk Review harga.
+        </Alert>
+      ) : pesan === "jenjang-tidak-valid" ? (
+        <Alert variant="warning" role="status">
+          Jenjang tidak valid. Persen 0–500, dan batas kedua harus lebih besar dari batas pertama.
+        </Alert>
+      ) : pesan === "kurs-disimpan" ? (
         <Alert variant="success" role="status">
           Kurs manual disimpan dan mode otomatis dimatikan. Harga baru berlaku pada sinkronisasi berikutnya.
         </Alert>
@@ -87,6 +114,54 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
           Perubahan tidak bisa disimpan. Muat ulang halaman dan coba lagi.
         </Alert>
       ) : null}
+
+      <section
+        aria-labelledby="jenjang"
+        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
+      >
+        <h2 id="jenjang" className="text-h3">
+          Markup global berjenjang
+        </h2>
+        <p className="max-w-2xl text-caption text-muted-foreground">
+          Produk murah mendapat persen lebih besar, produk mahal lebih kecil agar tetap bersaing. Di awal
+          setiap jenjang harga tidak pernah lebih murah dari harga tertinggi jenjang sebelumnya.
+        </p>
+        <form action={updateTiersAction} className="flex flex-wrap items-end gap-3 text-body">
+          <TierField
+            id="persen1"
+            label="Modal di bawah batas 1"
+            suffix="%"
+            value={threeTiers ? bpsToPercent(tiers[0]!.bps) : "30"}
+          />
+          <TierField
+            id="batas1"
+            label="Batas 1"
+            prefix="Rp"
+            value={threeTiers ? tiers[1]!.minCost.toString() : "50000"}
+          />
+          <TierField
+            id="persen2"
+            label="Batas 1 s/d batas 2"
+            suffix="%"
+            value={threeTiers ? bpsToPercent(tiers[1]!.bps) : "25"}
+          />
+          <TierField
+            id="batas2"
+            label="Batas 2"
+            prefix="Rp"
+            value={threeTiers ? (tiers[2]!.minCost - 1n).toString() : "200000"}
+          />
+          <TierField
+            id="persen3"
+            label="Di atas batas 2"
+            suffix="%"
+            value={threeTiers ? bpsToPercent(tiers[2]!.bps) : "20"}
+          />
+          <Button type="submit" variant="secondary">
+            Simpan jenjang
+          </Button>
+        </form>
+      </section>
 
       <section
         aria-labelledby="kurs"
@@ -245,6 +320,41 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+function TierField({
+  id,
+  label,
+  value,
+  prefix,
+  suffix,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  prefix?: string;
+  suffix?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-caption text-muted-foreground">
+        {label}
+      </label>
+      <div className="flex items-center gap-1">
+        {prefix ? <span className="text-caption text-muted-foreground">{prefix}</span> : null}
+        <Input
+          id={id}
+          name={id}
+          defaultValue={value}
+          inputMode="decimal"
+          maxLength={11}
+          className={suffix ? "w-20" : "w-32"}
+          required
+        />
+        {suffix ? <span className="text-caption text-muted-foreground">{suffix}</span> : null}
+      </div>
     </div>
   );
 }

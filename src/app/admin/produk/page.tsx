@@ -92,12 +92,14 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
   const filter = parseAdminFilter(one(sp.status));
   const q = one(sp.q)?.slice(0, 80);
   const page = Number(one(sp.hal)) || 1;
+  // Default: sembunyikan produk yang tidak bisa dijual (stok habis / pengiriman manual).
+  const showAll = one(sp.semua) === "1";
   const notice = NOTICES[one(sp.pesan) ?? ""];
   const n = Number(one(sp.n)) || 0;
 
   const [counts, result, lastRun] = await Promise.all([
     adminProductCounts(),
-    listAdminProducts({ filter, q, page }),
+    listAdminProducts({ filter, q, page, sellableOnly: !showAll }),
     lastSyncRun(),
   ]);
   const adapter = getSupplierAdapter();
@@ -105,10 +107,11 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
   const connection = adapter ? await supplierStatus(adapter) : null;
   const canPrice = can(user.role, "pricing.manage");
 
-  const href = (over: { status?: AdminFilter; hal?: number }) => {
+  const href = (over: { status?: AdminFilter; hal?: number; semua?: boolean }) => {
     const p = new URLSearchParams();
     p.set("status", over.status ?? filter);
     if (q && !over.status) p.set("q", q);
+    if (over.semua ?? showAll) p.set("semua", "1");
     if (over.hal && over.hal > 1) p.set("hal", String(over.hal));
     return `/admin/produk?${p}`;
   };
@@ -175,6 +178,7 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
 
       <form action="/admin/produk" className="flex max-w-md gap-2" role="search">
         <input type="hidden" name="status" value={filter} />
+        {showAll ? <input type="hidden" name="semua" value="1" /> : null}
         <label htmlFor="cari-admin" className="sr-only">
           Cari nama produk atau ID supplier
         </label>
@@ -189,6 +193,30 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
           Cari
         </Button>
       </form>
+
+      <p className="-mt-2 text-caption text-muted-foreground">
+        {showAll ? (
+          <>
+            Menampilkan semua produk, termasuk yang stoknya habis atau dikirim manual (tidak tampil di toko).{" "}
+            <Link href={href({ hal: 1, semua: false })} className="text-primary underline">
+              Hanya yang bisa dijual
+            </Link>
+          </>
+        ) : (
+          <>
+            Hanya produk yang bisa dijual (stok ada, pengiriman otomatis).
+            {result.hidden > 0 ? (
+              <>
+                {" "}
+                {result.hidden} lainnya disembunyikan.{" "}
+                <Link href={href({ hal: 1, semua: true })} className="text-primary underline">
+                  Tampilkan semua
+                </Link>
+              </>
+            ) : null}
+          </>
+        )}
+      </p>
 
       {result.items.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border bg-card px-4 py-10 text-center text-body text-muted-foreground">

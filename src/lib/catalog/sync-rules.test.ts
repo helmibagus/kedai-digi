@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PRICING_CONFIG as config } from "./pricing";
+import { DEFAULT_PRICING_CONFIG } from "./pricing";
+
+// Tes aturan sinkron memakai markup rata 15% agar angka contoh tetap sederhana;
+// perilaku jenjang diuji di pricing.test.ts.
+const config = { ...DEFAULT_PRICING_CONFIG, tiers: [{ minCost: 0n, bps: 1500n }] };
 import {
   contentHashOf,
   decideSync,

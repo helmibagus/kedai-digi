@@ -32,6 +32,12 @@ suite("catalog sync (integration)", () => {
       import("@/lib/catalog/curation"),
     ]);
     mod = { db, syncCatalog, MockSupplierAdapter, MOCK_CATALOG, curation };
+    // Angka contoh di tes ini memakai markup rata 15%.
+    await db.siteSetting.upsert({
+      where: { key: "pricing" },
+      create: { key: "pricing", value: { tiers: [{ minCost: "0", bps: "1500" }] } },
+      update: { value: { tiers: [{ minCost: "0", bps: "1500" }] } },
+    });
     await db.exchangeRate.create({
       data: {
         baseCurrency: "USD",

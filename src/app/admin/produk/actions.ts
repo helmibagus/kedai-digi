@@ -12,7 +12,8 @@ import {
 } from "@/lib/catalog/curation";
 import { revalidateCatalog } from "@/lib/catalog/revalidate";
 import { refreshUsdRate, setFxAuto } from "@/lib/catalog/fx";
-import { latestFxRate } from "@/lib/catalog/settings";
+import { validateTiers, type PricingTier } from "@/lib/catalog/pricing";
+import { getPricingConfig, latestFxRate, PRICING_SETTING_KEY } from "@/lib/catalog/settings";
 import { SyncInProgressError, syncCatalog } from "@/lib/catalog/sync";
 import { writeAuditLog } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -203,4 +204,59 @@ export async function refreshFxAction() {
   await setFxAuto(true, user.id);
   const status = await refreshUsdRate({ actorId: user.id, force: true });
   redirect(`/admin/kategori?pesan=${status.ok ? "kurs-otomatis" : "kurs-otomatis-gagal"}`);
+}
+
+/** Persen "12,5" → basis poin 1250; rupiah "50.000" → 50000. */
+const percentToBps = (raw: FormDataEntryValue | null): bigint | null => {
+  const m = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(String(raw ?? "").trim());
+  return m ? BigInt(m[1]!) * 100n + BigInt((m[2] ?? "").padEnd(2, "0") || "0") : null;
+};
+const rupiah = (raw: FormDataEntryValue | null): bigint | null => {
+  const v = String(raw ?? "")
+    .trim()
+    .replace(/\./g, "");
+  return /^\d{1,9}$/.test(v) ? BigInt(v) : null;
+};
+
+/** Markup global berjenjang: 3 jenjang, dua batas modal. */
+export async function updateTiersAction(formData: FormData) {
+  const user = await requirePermissionOrThrow("pricing.manage");
+  const p = [1, 2, 3].map((i) => percentToBps(formData.get(`persen${i}`)));
+  const b = [1, 2].map((i) => rupiah(formData.get(`batas${i}`)));
+  if (p.some((v) => v === null) || b.some((v) => v === null))
+    redirect("/admin/kategori?pesan=jenjang-tidak-valid");
+  // "> batas2" berarti jenjang ketiga mulai dari batas2 + 1.
+  const tiers: PricingTier[] = [
+    { minCost: 0n, bps: p[0]! },
+    { minCost: b[0]!, bps: p[1]! },
+    { minCost: b[1]! + 1n, bps: p[2]! },
+  ];
+  if (validateTiers(tiers)) redirect("/admin/kategori?pesan=jenjang-tidak-valid");
+
+  const before = (await getPricingConfig()).tiers;
+  await db.$transaction(async (tx) => {
+    const row = await tx.siteSetting.findUnique({ where: { key: PRICING_SETTING_KEY } });
+    const current = (row?.value as Record<string, unknown> | null) ?? {};
+    const value = {
+      ...current,
+      tiers: tiers.map((t) => ({ minCost: t.minCost.toString(), bps: t.bps.toString() })),
+    };
+    await tx.siteSetting.upsert({
+      where: { key: PRICING_SETTING_KEY },
+      create: { key: PRICING_SETTING_KEY, value, updatedById: user.id },
+      update: { value, updatedById: user.id },
+    });
+    const show = (ts: PricingTier[]) =>
+      ts.map((t) => ({ minCost: t.minCost.toString(), bps: t.bps.toString() }));
+    await writeAuditLog({
+      tx,
+      actorId: user.id,
+      action: "pricing.tiers.update",
+      entityType: "SiteSetting",
+      entityId: PRICING_SETTING_KEY,
+      before: { tiers: show(before) },
+      after: { tiers: show(tiers) },
+    });
+  });
+  redirect("/admin/kategori?pesan=jenjang-disimpan");
 }

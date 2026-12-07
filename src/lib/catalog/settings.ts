@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { DEFAULT_PRICING_CONFIG, type PricingConfig } from "./pricing";
+import { DEFAULT_PRICING_CONFIG, validateTiers, type PricingConfig, type PricingTier } from "./pricing";
 
 /**
  * Pengaturan harga di SiteSetting "pricing" (dapat diubah admin). Nilai disimpan sebagai
@@ -13,8 +13,7 @@ const bigintString = z
 
 const pricingSettingSchema = z
   .object({
-    defaultMode: z.enum(["FIXED", "PERCENT", "CUSTOM"]),
-    defaultValue: bigintString,
+    tiers: z.array(z.object({ minCost: bigintString, bps: bigintString })),
     roundingStep: bigintString,
     minMargin: bigintString,
     gatewayFeeBps: bigintString,
@@ -31,11 +30,9 @@ export async function getPricingConfig(): Promise<PricingConfig> {
   const parsed = pricingSettingSchema.safeParse(row?.value ?? {});
   const v = parsed.success ? parsed.data : {};
   const d = DEFAULT_PRICING_CONFIG;
+  const tiers: PricingTier[] | undefined = v.tiers && !validateTiers(v.tiers) ? v.tiers : undefined;
   return {
-    defaultRule: {
-      mode: v.defaultMode ?? d.defaultRule.mode,
-      value: v.defaultValue ?? d.defaultRule.value,
-    },
+    tiers: tiers ?? d.tiers,
     roundingStep: v.roundingStep ?? d.roundingStep,
     minMargin: v.minMargin ?? d.minMargin,
     gatewayFeeBps: v.gatewayFeeBps ?? d.gatewayFeeBps,

@@ -5,7 +5,10 @@
  *
  * Aturan:
  * - Mode markup: FIXED (rupiah), PERCENT (basis poin, 1000 = 10%), atau CUSTOM (harga tetap).
- *   Urutan prioritas: produk → kategori → default global.
+ *   Urutan prioritas: produk → kategori → markup global berjenjang menurut modal
+ *   (default: < Rp50.000 → 30%, Rp50.000–200.000 → 25%, > Rp200.000 → 20%).
+ * - Jenjang dibuat monoton: harga di awal jenjang tidak pernah lebih murah dari harga
+ *   tertinggi jenjang sebelumnya, agar produk yang lebih mahal tidak dijual lebih murah.
  * - Pembulatan ke atas ke kelipatan `roundingStep` (default Rp100).
  * - Harga lantai: harga supplier IDR + estimasi biaya gateway (QRIS MDR) + margin minimum.
  *   Harga CUSTOM di bawah lantai → produk harus dinonaktifkan sampai ditinjau.
@@ -16,10 +19,19 @@
 
 export type PricingMode = "FIXED" | "PERCENT" | "CUSTOM";
 
-export type PricingRule = { mode: PricingMode; value: bigint };
+export type PricingRule = {
+  mode: PricingMode;
+  value: bigint;
+  /** Harga minimum dari aturan (dipakai jenjang global agar harga tetap monoton). */
+  minPrice?: bigint;
+};
+
+/** Jenjang markup global: berlaku untuk modal ≥ `minCost` sampai jenjang berikutnya. */
+export type PricingTier = { minCost: bigint; bps: bigint };
 
 export type PricingConfig = {
-  defaultRule: PricingRule;
+  /** Urut naik menurut minCost; jenjang pertama harus minCost 0. */
+  tiers: PricingTier[];
   /** Kelipatan pembulatan ke atas (rupiah). */
   roundingStep: bigint;
   /** Margin minimum per unit (rupiah) di atas modal + biaya gateway. */
@@ -34,8 +46,14 @@ export type PricingConfig = {
   repriceAlertBps: bigint;
 };
 
+export const DEFAULT_PRICING_TIERS: PricingTier[] = [
+  { minCost: 0n, bps: 3000n },
+  { minCost: 50_000n, bps: 2500n },
+  { minCost: 200_001n, bps: 2000n },
+];
+
 export const DEFAULT_PRICING_CONFIG: PricingConfig = {
-  defaultRule: { mode: "PERCENT", value: 1500n },
+  tiers: DEFAULT_PRICING_TIERS,
   roundingStep: 100n,
   minMargin: 500n,
   gatewayFeeBps: 70n,
@@ -97,12 +115,39 @@ export function priceFloor(costIdr: bigint, config: PricingConfig): bigint {
   return floor;
 }
 
+const percentPrice = (cost: bigint, bps: bigint) => cost + ceilDiv(cost * bps, BPS);
+
+/** Validasi jenjang: tidak kosong, mulai dari 0, minCost naik, bps 0–50.000. */
+export function validateTiers(tiers: PricingTier[]): string | null {
+  if (!tiers.length) return "minimal satu jenjang";
+  if (tiers[0]!.minCost !== 0n) return "jenjang pertama harus mulai dari Rp0";
+  for (let i = 0; i < tiers.length; i++) {
+    const t = tiers[i]!;
+    if (t.bps < 0n || t.bps > 50_000n) return "persen markup harus 0–500%";
+    if (i > 0 && t.minCost <= tiers[i - 1]!.minCost) return "batas jenjang harus naik";
+  }
+  return null;
+}
+
+/** Aturan markup global untuk modal tertentu (jenjang + harga minimum monoton). */
+export function tierRule(costIdr: bigint, tiers: PricingTier[]): PricingRule {
+  let index = 0;
+  for (let i = 0; i < tiers.length; i++) if (costIdr >= tiers[i]!.minCost) index = i;
+  const tier = tiers[index]!;
+  if (index === 0) return { mode: "PERCENT", value: tier.bps };
+  const prev = tiers[index - 1]!;
+  // Harga tertinggi jenjang sebelumnya (modal = batas − 1).
+  const minPrice = percentPrice(tier.minCost - 1n, prev.bps);
+  return { mode: "PERCENT", value: tier.bps, minPrice };
+}
+
 export function resolveRule(
   productRule: PricingRule | null | undefined,
   categoryRule: PricingRule | null | undefined,
   config: PricingConfig,
+  costIdr: bigint,
 ): PricingRule {
-  return productRule ?? categoryRule ?? config.defaultRule;
+  return productRule ?? categoryRule ?? tierRule(costIdr, config.tiers);
 }
 
 export type PriceResult = {
@@ -128,7 +173,8 @@ export function computeSellingPrice(params: {
     return { sellingPrice, margin: sellingPrice - costIdr, floor, belowFloor: sellingPrice < floor, rule };
   }
 
-  const raw = rule.mode === "FIXED" ? costIdr + rule.value : costIdr + ceilDiv(costIdr * rule.value, BPS);
+  let raw = rule.mode === "FIXED" ? costIdr + rule.value : percentPrice(costIdr, rule.value);
+  if (rule.minPrice !== undefined && raw < rule.minPrice) raw = rule.minPrice;
   const rounded = roundUpTo(raw, config.roundingStep);
   const sellingPrice = rounded < floor ? floor : rounded;
   return { sellingPrice, margin: sellingPrice - costIdr, floor, belowFloor: false, rule };

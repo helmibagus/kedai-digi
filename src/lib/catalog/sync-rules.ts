@@ -76,7 +76,7 @@ export function decideSync(
 ): SyncDecision {
   const contentHash = contentHashOf(item);
   const costIdr = toIdr(item.price, item.currency, ctx.fxRate, ctx.config.fxBufferBps);
-  const rule = resolveRule(existing.product?.rule, ctx.categoryRule, ctx.config);
+  const rule = resolveRule(existing.product?.rule, ctx.categoryRule, ctx.config, costIdr);
   const price = computeSellingPrice({ costIdr, rule, config: ctx.config });
   const changes: string[] = [];
 

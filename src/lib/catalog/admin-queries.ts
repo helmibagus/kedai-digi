@@ -14,9 +14,13 @@ export function parseAdminFilter(v: unknown): AdminFilter {
     : "DRAFT";
 }
 
-function whereFor(filter: AdminFilter, q?: string): Prisma.ProductWhereInput {
-  const base: Prisma.ProductWhereInput =
+/** Bisa dijual: ada stok di supplier dan dikirim otomatis (lihat mapProduct). */
+const SELLABLE: Prisma.ProductWhereInput = { supplierProducts: { some: { isAvailable: true } } };
+
+function whereFor(filter: AdminFilter, q?: string, sellableOnly = false): Prisma.ProductWhereInput {
+  const status: Prisma.ProductWhereInput =
     filter === "harga" ? { pendingSellingPrice: { not: null } } : { status: filter as ProductStatus };
+  const base: Prisma.ProductWhereInput = sellableOnly ? { AND: [status, SELLABLE] } : status;
   const term = q?.trim().slice(0, 80);
   return term
     ? {
@@ -48,8 +52,13 @@ export async function adminProductCounts(): Promise<Record<AdminFilter, number>>
   };
 }
 
-export async function listAdminProducts(params: { filter: AdminFilter; q?: string; page: number }) {
-  const where = whereFor(params.filter, params.q);
+export async function listAdminProducts(params: {
+  filter: AdminFilter;
+  q?: string;
+  page: number;
+  sellableOnly?: boolean;
+}) {
+  const where = whereFor(params.filter, params.q, params.sellableOnly);
   const page = Math.max(1, Math.min(params.page, 1000));
   const [items, total] = await Promise.all([
     db.product.findMany({
@@ -83,7 +92,10 @@ export async function listAdminProducts(params: { filter: AdminFilter; q?: strin
     }),
     db.product.count({ where }),
   ]);
-  return { items, total, page, pageCount: Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE)) };
+  const hidden = params.sellableOnly
+    ? (await db.product.count({ where: whereFor(params.filter, params.q) })) - total
+    : 0;
+  return { items, total, hidden, page, pageCount: Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE)) };
 }
 
 export async function listAdminCategories() {
