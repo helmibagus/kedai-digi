@@ -13,11 +13,11 @@ const ga =
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}${ga ? " https://www.googletagmanager.com" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ""}${ga ? " https://www.googletagmanager.com" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob:${ga ? " https://*.google-analytics.com https://*.googletagmanager.com" : ""}`,
   "font-src 'self'",
-  `connect-src 'self' https://*.sentry.io https://*.ingest.sentry.io${
+  `connect-src 'self' https://challenges.cloudflare.com https://*.sentry.io https://*.ingest.sentry.io${
     ga
       ? " https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com"
       : ""

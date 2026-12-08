@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CookieSettingsButton } from "@/components/analytics/analytics-consent";
 import { Logo } from "@/components/brand/logo";
 
 const LINKS = [
@@ -11,6 +12,10 @@ const LINKS = [
   { href: "/kebijakan-refund", label: "Kebijakan refund" },
   { href: "/kebijakan-produk", label: "Kebijakan produk" },
 ];
+
+/** Tombol pengaturan cookie hanya relevan bila ada cookie analitik (GA4 di production). */
+const GA_ENABLED =
+  process.env.NEXT_PUBLIC_APP_ENV === "production" && Boolean(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID);
 
 /** Footer gelap hijau-tua dengan logo reverse (design system §4, §9). */
 export function SiteFooter() {
@@ -33,6 +38,11 @@ export function SiteFooter() {
                 </Link>
               </li>
             ))}
+            {GA_ENABLED ? (
+              <li className="text-label font-normal text-putih/85">
+                <CookieSettingsButton />
+              </li>
+            ) : null}
           </ul>
         </nav>
       </div>

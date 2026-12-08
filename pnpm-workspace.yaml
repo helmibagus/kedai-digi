@@ -5,3 +5,6 @@ onlyBuiltDependencies:
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+overrides:
+  # GHSA-7589-6fvf-x4pw (ReDoS) lewat prisma > @prisma/config > effect.
+  effect: ">=3.22.1 <4"

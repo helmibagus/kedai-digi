@@ -67,7 +67,7 @@ jobs:
         run: pnpm db:migrate:deploy
       - name: Fail if migrations and schema.prisma differ
         run: pnpm db:drift
-      - name: Integration tests (catalog, curation, FX)
+      - name: Integration tests (ledger, webhook, refund, supplier, skenario wajib PRD §27)
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/kedai_ci
         # Berbagi satu database: jalankan file satu per satu.
@@ -95,3 +95,74 @@ jobs:
             EXCEPTION WHEN unique_violation THEN NULL; END;
           END $$;
           SQL
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kedai_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/kedai_e2e
+      DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/kedai_e2e
+      # Gateway QRIS & HStockPlus tiruan; tidak ada kunci sungguhan di CI.
+      APP_ENV: development
+      APP_URL: http://127.0.0.1:3100
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3100
+      EMAIL_PROVIDER: console
+      LOG_LEVEL: warn
+      CRON_SECRET: ci-cron-secret-0123456789
+      HSTOCKPLUS_API_KEY: fake-key-ci
+      HSTOCKPLUS_BASE_URL: http://127.0.0.1:4555/api/v2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Kunci acak sekali pakai
+        run: |
+          echo "AUTH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "HASH_PEPPER=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "ENCRYPTION_KEYS=1:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - run: pnpm db:migrate:deploy
+      - run: pnpm e2e:seed
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  security:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Gagal hanya untuk kerentanan high/critical di dependency produksi.
+      - run: pnpm audit --prod --audit-level high

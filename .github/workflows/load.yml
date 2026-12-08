@@ -1,0 +1,36 @@
+name: Load test (k6)
+
+# Manual saja: jalankan terhadap staging/preview, BUKAN production saat jam ramai.
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "URL target (staging/preview)"
+        required: true
+      script:
+        description: "Skenario"
+        type: choice
+        options: [catalog, webhook, checkout]
+        default: catalog
+      product_slug:
+        description: "Slug produk untuk diuji"
+        default: gmail-usa-e2e
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: grafana/setup-k6-action@v1
+      - name: k6 run
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          PRODUCT_SLUG: ${{ inputs.product_slug }}
+          # Opsional, disimpan sebagai secret repo (tidak pernah di-commit):
+          VERCEL_BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          SESSION_COOKIE: ${{ secrets.LOAD_TEST_SESSION_COOKIE }}
+        run: k6 run -e BASE_URL -e PRODUCT_SLUG -e VERCEL_BYPASS -e SESSION_COOKIE tests/load/${{ inputs.script }}.js

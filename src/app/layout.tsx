@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { GoogleAnalytics } from "@/components/analytics/google-analytics";
+import { AnalyticsConsent } from "@/components/analytics/analytics-consent";
 import localFont from "next/font/local";
 import { publicSiteUrl } from "@/lib/brand";
 import "./globals.css";
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     : {}),
 };
 
-/** GA4 hanya di production dan bila ID diisi (PRD 17). */
+/** GA4 hanya di production, bila ID diisi (PRD 17), dan setelah pengunjung setuju (PRD 20). */
 const GA_ID =
   process.env.NEXT_PUBLIC_APP_ENV === "production" &&
   /^G-[A-Z0-9]{4,20}$/.test(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "")
@@ -71,7 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         {GA_ID ? (
           <Suspense fallback={null}>
-            <GoogleAnalytics id={GA_ID} />
+            <AnalyticsConsent gaId={GA_ID} />
           </Suspense>
         ) : null}
       </body>

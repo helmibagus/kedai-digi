@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { Field } from "@/components/forms/field";
 import { Alert } from "@/components/ui/alert";
+import { Turnstile } from "@/components/forms/turnstile";
 import { Button } from "@/components/ui/button";
 import { registerAction } from "../actions";
 
@@ -88,6 +89,7 @@ export function RegisterForm() {
           </p>
         ) : null}
       </div>
+      <Turnstile action="register" resetKey={state} />
       <Button type="submit" disabled={pending} aria-busy={pending}>
         {pending ? "Mendaftarkan…" : "Daftar"}
       </Button>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { Field } from "@/components/forms/field";
 import { Alert } from "@/components/ui/alert";
+import { Turnstile } from "@/components/forms/turnstile";
 import { Button } from "@/components/ui/button";
 import { forgotPasswordAction } from "../actions";
 
@@ -35,6 +36,7 @@ export function ForgotPasswordForm() {
         required
         error={state.error}
       />
+      <Turnstile action="forgot" resetKey={state} />
       <Button type="submit" disabled={pending} aria-busy={pending}>
         {pending ? "Mengirim…" : "Kirim link reset"}
       </Button>

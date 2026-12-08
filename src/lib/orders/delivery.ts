@@ -1,4 +1,5 @@
 import "server-only";
+import { assertActorCan } from "@/lib/auth/actor";
 import { writeAuditLog } from "@/lib/audit";
 import { decryptSecret } from "@/lib/crypto";
 import { db } from "@/lib/db";
@@ -38,8 +39,15 @@ export async function revealDelivery(input: {
   if (!payload) throw new DeliveryAccessError("Data pesanan belum tersedia");
   if (input.mode === "owner" && payload.orderItem.order.userId !== input.viewerId)
     throw new DeliveryAccessError("Tidak diizinkan");
-  if (input.mode === "support" && !(input.reason && input.reason.trim().length >= 10))
-    throw new DeliveryAccessError("Alasan wajib diisi");
+  if (input.mode === "support") {
+    if (!(input.reason && input.reason.trim().length >= 10))
+      throw new DeliveryAccessError("Alasan wajib diisi");
+    try {
+      await assertActorCan(input.viewerId, "delivery.reveal");
+    } catch {
+      throw new DeliveryAccessError("Tidak diizinkan");
+    }
+  }
   if (!payload.ciphertext || payload.purgedAt)
     throw new DeliveryAccessError("Data sudah dihapus sesuai masa retensi");
 
