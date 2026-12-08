@@ -51,6 +51,13 @@ const schema = z.object({
   QRISGATE_WEBHOOK_SECRET: z.string().min(8).optional(),
   QRISGATE_BASE_URL: z.url().optional(),
 
+  /** Alert admin ke Telegram (opsional, PRD 13). Tanpa keduanya alert hanya lewat email. */
+  TELEGRAM_BOT_TOKEN: z.string().min(20).optional(),
+  TELEGRAM_ALERT_CHAT_ID: z
+    .string()
+    .regex(/^-?\d{3,20}$/)
+    .optional(),
+
   SENTRY_DSN: z.string().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 });

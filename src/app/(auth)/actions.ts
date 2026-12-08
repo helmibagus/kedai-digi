@@ -13,6 +13,7 @@ import { hashPassword, passwordSchema } from "@/lib/auth/password";
 import { isStaff } from "@/lib/auth/permissions";
 import { hit, RATE_LIMITS } from "@/lib/auth/rate-limit";
 import { consumeAuthToken, issueAuthToken } from "@/lib/auth/tokens";
+import { sendVerificationEmail } from "@/lib/auth/verification";
 import { emailSchema, isDisposableEmail, safeCallbackPath } from "@/lib/auth/validation";
 import { getLogger } from "@/lib/observability/logger";
 
@@ -27,15 +28,6 @@ async function clientIp(): Promise<string> {
 }
 
 const emailKey = (email: string) => hmac(`rl:${email}`, env().HASH_PEPPER);
-
-async function sendVerificationEmail(user: { id: string; email: string; name: string | null }) {
-  const token = await issueAuthToken({ userId: user.id, type: "EMAIL_VERIFICATION" });
-  await sendEmail({
-    to: user.email,
-    template: "verify-email",
-    props: { name: user.name, url: `${env().APP_URL}/verify-email?token=${token}` },
-  });
-}
 
 // ─── Login ─────────────────────────────────────────────────────
 

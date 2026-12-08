@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email/send";
 import { formatRupiah } from "@/lib/format";
 import { getLogger } from "@/lib/observability/logger";
+import { sendAdminAlert } from "@/lib/ops/alerts";
 import { getSupplierAdapterByCode } from "@/lib/supplier/registry";
 import { SupplierError, type SupplierOrderStatus } from "@/lib/supplier/types";
 import { refundOrderItemToWallet } from "@/lib/wallet/operations";
@@ -101,6 +102,29 @@ export async function submitSupplierOrder(
           });
     });
     await notify(notice);
+    if (unknown) {
+      await sendAdminAlert({
+        kind: "order_unknown",
+        title: "Pesanan berstatus tidak pasti",
+        lines: [
+          "Pengiriman pesanan ke supplier terputus sehingga hasilnya tidak diketahui.",
+          "Cek dashboard supplier sebelum menghubungkan nomor pesanan atau merefund. Jangan memesan ulang.",
+        ],
+        dedupeKey: `order-unknown:${so.orderItemId}`,
+        ctaPath: "/admin/pesanan?filter=UNKNOWN",
+      });
+    } else if (/balance|saldo|fund/i.test(message)) {
+      await sendAdminAlert({
+        kind: "supplier_rejected",
+        title: "Supplier menolak pesanan karena saldo",
+        lines: [
+          `Pesan supplier: ${message}`,
+          "Pesanan sudah direfund otomatis. Isi saldo supplier agar penjualan berjalan.",
+        ],
+        dedupeKey: "supplier-rejected-balance",
+        dedupeHours: 1,
+      });
+    }
     return unknown ? "unknown" : "failed";
   }
 }

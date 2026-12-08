@@ -251,6 +251,8 @@ model User {
   adjustmentsRequested WalletAdjustment[]      @relation("AdjustmentRequester")
   adjustmentsDecided   WalletAdjustment[]      @relation("AdjustmentDecider")
   blogPosts            BlogPost[]
+  customerNotes        CustomerNote[]          @relation("NoteCustomer")
+  authoredNotes        CustomerNote[]          @relation("NoteAuthor")
 
   @@index([role])
   @@index([status])
@@ -1017,6 +1019,20 @@ model TicketMessage {
 // ─────────────────────────────────────────────────────────────
 // CMS & SEO
 // ─────────────────────────────────────────────────────────────
+
+/// Catatan internal staf tentang pelanggan (PRD 15). Tidak pernah terlihat oleh pelanggan.
+model CustomerNote {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @db.Uuid
+  authorId  String   @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user   User @relation("NoteCustomer", fields: [userId], references: [id], onDelete: Cascade)
+  author User @relation("NoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+}
 
 model BlogPost {
   id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

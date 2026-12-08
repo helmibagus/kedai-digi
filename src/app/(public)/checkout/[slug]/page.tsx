@@ -14,6 +14,7 @@ import { requireUser } from "@/lib/auth/session";
 import { presentName } from "@/lib/catalog/present";
 import { db } from "@/lib/db";
 import { formatRupiah } from "@/lib/format";
+import { getMaintenance } from "@/lib/ops/settings";
 import { getCheckoutQuote } from "@/lib/orders/checkout";
 import { getPaymentConfig } from "@/lib/wallet/config";
 import { confirmCheckoutAction } from "./actions";
@@ -29,6 +30,7 @@ const ERRORS: Record<string, string> = {
   invalid_quantity: "Jumlah di luar batas pembelian produk ini.",
   unavailable: "Produk ini sedang tidak bisa dibeli.",
   frozen: "Akun kamu sedang ditinjau sehingga pembelian ditahan. Hubungi CS.",
+  maintenance: "Pembelian sedang ditutup sementara untuk pemeliharaan. Coba lagi sebentar lagi.",
   setuju: "Centang pernyataan tanpa garansi untuk melanjutkan.",
   "tidak-valid": "Data checkout tidak valid. Muat ulang halaman lalu coba lagi.",
 };
@@ -74,9 +76,10 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[slug]">)
     ? Math.min(quote.maxQty, Math.max(quote.minQty, requested))
     : quote.minQty;
   const total = quote.unitPrice * BigInt(quantity);
-  const [wallet, payment] = await Promise.all([
+  const [wallet, payment, maintenance] = await Promise.all([
     db.wallet.findUnique({ where: { userId: user.id }, select: { balance: true, status: true } }),
     getPaymentConfig(),
+    getMaintenance(),
   ]);
   const balance = wallet?.balance ?? 0n;
   const short = total > balance ? total - balance : 0n;
@@ -144,7 +147,9 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[slug]">)
         </dl>
       </section>
 
-      {short > 0n ? (
+      {maintenance.enabled ? (
+        <Alert variant="warning">{maintenance.message}</Alert>
+      ) : short > 0n ? (
         <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
           <p className="text-body">
             Saldo kurang <strong className="tabular-nums">{formatRupiah(short)}</strong>. Isi saldo lewat

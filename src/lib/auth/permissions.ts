@@ -18,6 +18,8 @@ export const TWO_FACTOR_REQUIRED_ROLES: readonly Role[] = ["ADMIN", "SUPER_ADMIN
 export const PERMISSIONS = [
   "orders.view",
   "customers.view",
+  "customers.manage",
+  "customers.reset2fa",
   "tickets.handle",
   "delivery.reveal",
   "catalog.manage",
@@ -31,6 +33,7 @@ export const PERMISSIONS = [
   "content.manage",
   "payments.configure",
   "admins.manage",
+  "logs.view",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -48,6 +51,9 @@ type Matrix = Record<Permission, Partial<Record<Role, Access>>>;
 export const PERMISSION_MATRIX: Matrix = {
   "orders.view": { SUPPORT: "allow", FINANCE: "allow", ADMIN: "allow", SUPER_ADMIN: "allow" },
   "customers.view": { SUPPORT: "allow", FINANCE: "allow", ADMIN: "allow", SUPER_ADMIN: "allow" },
+  // Bekukan wallet / tangguhkan akun: wajib alasan tertulis (PRD 15).
+  "customers.manage": { FINANCE: "reason", ADMIN: "reason", SUPER_ADMIN: "reason" },
+  "customers.reset2fa": { SUPER_ADMIN: "reason" },
   "tickets.handle": { SUPPORT: "allow", ADMIN: "allow", SUPER_ADMIN: "allow" },
   "delivery.reveal": { SUPER_ADMIN: "reason" },
   "catalog.manage": { ADMIN: "allow", SUPER_ADMIN: "allow" },
@@ -63,6 +69,7 @@ export const PERMISSION_MATRIX: Matrix = {
   "content.manage": { SUPPORT: "allow", ADMIN: "allow", SUPER_ADMIN: "allow" },
   "payments.configure": { SUPER_ADMIN: "allow" },
   "admins.manage": { SUPER_ADMIN: "allow" },
+  "logs.view": { ADMIN: "allow", SUPER_ADMIN: "allow" },
 };
 
 /** Aksi sensitif yang mewajibkan re-authentication (PRD 6.4). */
@@ -72,6 +79,8 @@ export const REAUTH_REQUIRED: readonly Permission[] = [
   "refund.process",
   "payments.configure",
   "delivery.reveal",
+  "customers.manage",
+  "customers.reset2fa",
 ];
 
 export function isRole(value: unknown): value is Role {

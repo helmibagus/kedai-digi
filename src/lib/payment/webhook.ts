@@ -2,7 +2,9 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import { sha256 } from "@/lib/crypto/hash";
 import { db } from "@/lib/db";
+import { hit } from "@/lib/auth/rate-limit";
 import { getLogger } from "@/lib/observability/logger";
+import { sendAdminAlert } from "@/lib/ops/alerts";
 import { getPaymentConfig } from "@/lib/wallet/config";
 import { creditDeposit, reverseDeposit } from "@/lib/wallet/operations";
 import { getPaymentAdapterByCode } from "./registry";
@@ -36,6 +38,23 @@ export async function handlePaymentWebhook(
   const verified = adapter.verifyWebhook(rawBody, headers, opts.nowMs);
   if (!verified.ok) {
     log.warn({ provider: adapter.code, reason: verified.reason }, "webhook ditolak");
+    // PRD 13: webhook gagal verifikasi berulang → alert (≥5 dalam 10 menit).
+    const burst = await hit(`webhook-fail:${adapter.code}`, { limit: 4, windowSec: 600 }).catch(() => ({
+      ok: true,
+    }));
+    if (!burst.ok) {
+      await sendAdminAlert({
+        kind: "webhook_verification",
+        title: `Webhook ${adapter.name} berulang kali gagal verifikasi`,
+        lines: [
+          `Alasan terakhir: ${verified.reason}.`,
+          "Periksa kecocokan webhook secret di Vercel dan dashboard gateway, atau ada pihak yang mencoba memalsukan webhook.",
+        ],
+        dedupeKey: `webhook-fail:${adapter.code}`,
+        dedupeHours: 1,
+        ctaPath: "/admin/pembayaran",
+      });
+    }
     return { status: verified.status, body: { ok: false, error: "verifikasi gagal" } };
   }
   const event = verified.event;

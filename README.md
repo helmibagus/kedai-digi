@@ -125,6 +125,24 @@ diganti/ditambah gateway lain tanpa mengubah alur deposit.
 - Status supplier diperbarui saat halaman pesanan dibuka (`after()` + auto-refresh), tombol admin, dan
   cron harian (`orders-sync`). Paket Vercel Pro memungkinkan cron 5 menit sesuai PRD §12.
 
+## Admin & operasional (Phase 6)
+
+- **Ringkasan** `/admin`: antrian kerja sesuai role (pesanan perlu dicek, tiket, deposit, adjustment, harga,
+  kurasi) + angka 30 hari (penjualan bersih, laba kotor, deposit, saldo pelanggan, saldo HStockPlus, status QRIS).
+- **Pelanggan** `/admin/pelanggan`: ledger, pesanan, deposit, tiket, catatan internal; bekukan wallet / tangguhkan
+  akun (alasan + re-auth + AuditLog), kirim ulang verifikasi, reset 2FA (SUPER_ADMIN). Hanya akun CUSTOMER.
+- **Tiket** pelanggan `/dashboard/bantuan`, staf `/admin/tiket`: prioritas otomatis (dana → HIGH, dugaan
+  peretasan → URGENT + alert), template balasan, catatan internal, email berisi link saja, peringatan & penolakan
+  pesan yang berisi password/OTP.
+- **Laporan** `/admin/laporan` (+ CSV): penjualan kotor/bersih, refund, modal, laba kotor per hari WIB, deposit,
+  produk terlaris, statistik tiket.
+- **Log** `/admin/log`: audit, API, job, email.
+- **Pengaturan** `/admin/pengaturan` (SUPER_ADMIN): maintenance mode (menutup deposit & checkout), ambang saldo
+  supplier, alert uji.
+- **Alert** (email SUPER_ADMIN/FINANCE, + Telegram bila `TELEGRAM_BOT_TOKEN` & `TELEGRAM_ALERT_CHAT_ID`): saldo
+  supplier rendah, pesanan UNKNOWN, supplier menolak karena saldo, job gagal 2× berturut-turut, selisih
+  rekonsiliasi, webhook gagal verifikasi berulang, tiket mendesak. Tiap alert dibatasi (dedupe).
+
 ## Database & migrasi
 
 Migrasi ada di `prisma/migrations` dan sudah diterapkan ke Supabase project `kedai-digi`.

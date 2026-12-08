@@ -4,6 +4,7 @@ import { hit } from "@/lib/auth/rate-limit";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { getLogger } from "@/lib/observability/logger";
+import { getMaintenance } from "@/lib/ops/settings";
 import { getPaymentConfig } from "@/lib/wallet/config";
 import { getPaymentAdapter } from "./registry";
 import { PaymentProviderError } from "./types";
@@ -60,6 +61,8 @@ export async function createDeposit(input: {
   now?: Date;
 }): Promise<CreateDepositResult> {
   const now = input.now ?? new Date();
+  const maintenance = await getMaintenance();
+  if (maintenance.enabled) return { ok: false, message: maintenance.message! };
   const config = await getPaymentConfig();
   const adapter = getPaymentAdapter({ requestId: input.requestId });
   if (!config.qrisEnabled || !adapter) return { ok: false, message: "Deposit QRIS belum tersedia." };

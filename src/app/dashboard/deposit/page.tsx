@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireUser } from "@/lib/auth/session";
 import { formatRupiah } from "@/lib/format";
+import { getMaintenance } from "@/lib/ops/settings";
 import { getPaymentAdapter } from "@/lib/payment/registry";
 import { DEPOSIT_PRESETS, getPaymentConfig } from "@/lib/wallet/config";
 import { createDepositAction } from "./actions";
@@ -30,7 +31,8 @@ async function DepositContent({ searchParams }: Pick<PageProps<"/dashboard/depos
   const notice = one(sp.pesan);
   // Dari checkout: nominal kekurangan saldo diisi otomatis.
   const suggested = /^\d{4,9}$/.test(one(sp.nominal) ?? "") ? one(sp.nominal) : undefined;
-  const available = config.qrisEnabled && getPaymentAdapter() !== null;
+  const maintenance = await getMaintenance();
+  const available = config.qrisEnabled && getPaymentAdapter() !== null && !maintenance.enabled;
   const presets = DEPOSIT_PRESETS.filter((p) => p >= config.minDeposit && p <= config.maxDeposit);
 
   return (
@@ -43,7 +45,11 @@ async function DepositContent({ searchParams }: Pick<PageProps<"/dashboard/depos
         </p>
       </div>
 
-      {!available || notice === "belum-tersedia" ? (
+      {maintenance.enabled ? (
+        <Alert variant="warning" role="status">
+          {maintenance.message}
+        </Alert>
+      ) : !available || notice === "belum-tersedia" ? (
         <Alert variant="warning" role="status">
           Deposit QRIS segera hadir. Kami sedang menyiapkan payment gateway; halaman ini akan aktif begitu
           siap.
