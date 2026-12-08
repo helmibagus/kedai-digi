@@ -44,7 +44,8 @@ const DELIVERY = {
 export async function generateMetadata({ params }: PageProps<"/produk/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const product = await getPublicProduct(slug);
-  if (!product) return { title: "Produk tidak ditemukan", robots: { index: false } };
+  // notFound() di metadata → status 404 sungguhan untuk crawler (metadata tidak di-stream untuk bot).
+  if (!product) notFound();
   const { title } = presentName(product.name);
   const description =
     product.metaDescription ??
@@ -79,7 +80,8 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
   const category = product.category ? presentCategory(product.category.name) : null;
   const delivery = DELIVERY[product.deliveryType];
   const instant = Boolean(product.estimatedTime?.toLowerCase().startsWith("instan"));
-  const source = product.supplierProducts[0] ?? null;
+  // Stok habis di supplier → halaman tetap ada, tombol beli dinonaktifkan.
+  const source = product.supplierProducts.find((s) => s.isAvailable) ?? null;
   const descriptionHtml = sanitizeDescription(product.description);
   const url = `${publicSiteUrl()}/produk/${product.slug}`;
 
@@ -91,13 +93,16 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
     description: plainSummary(product.description, 300) || undefined,
     category: category ?? undefined,
     url,
+    sku: product.slug,
     brand: { "@type": "Brand", name: "Kedai Digi" },
     offers: {
       "@type": "Offer",
       price: product.sellingPrice.toString(),
       priceCurrency: "IDR",
-      availability: (source?.stock ?? 1) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      availability:
+        source && (source.stock ?? 1) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url,
+      seller: { "@type": "Organization", name: "Kedai Digi" },
     },
   }).replace(/</g, "\\u003c");
 
@@ -113,7 +118,7 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
-      <Breadcrumbs items={crumbs} />
+      <Breadcrumbs items={crumbs} path={`/produk/${product.slug}`} />
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <ProductLogo category={product.category?.name} name={product.name} size="lg" />
@@ -202,9 +207,15 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
                   />
                 </Suspense>
               ) : (
-                <StockPill stock={null} />
+                <StockPill stock={0} />
               )}
             </div>
+            {!source ? (
+              <p className="rounded-md bg-muted px-3 py-2 text-caption text-muted-foreground">
+                Stok sedang habis di penyedia. Halaman ini tetap ada; cek lagi nanti atau lihat produk serupa
+                di kategori yang sama.
+              </p>
+            ) : null}
             <p className="text-caption text-muted-foreground">
               Harga final, sudah termasuk biaya. Dibayar dengan saldo Kedai Digi (isi saldo via QRIS).
             </p>
@@ -297,13 +308,13 @@ function InfoRow({
   hint?: string;
 }) {
   return (
-    <div className="flex gap-3">
-      <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
-      <div>
-        <dt className="text-caption text-muted-foreground">{term}</dt>
-        <dd className="text-label">{value}</dd>
-        {hint ? <dd className="text-caption text-muted-foreground">{hint}</dd> : null}
-      </div>
+    <div className="relative pl-8">
+      <dt className="text-caption text-muted-foreground">
+        <Icon aria-hidden className="absolute left-0 top-0.5 size-5 text-primary" />
+        {term}
+      </dt>
+      <dd className="text-label">{value}</dd>
+      {hint ? <dd className="text-caption text-muted-foreground">{hint}</dd> : null}
     </div>
   );
 }

@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 
 const isDev = process.env.NODE_ENV !== "production";
+/** GA4 hanya aktif di production bila ID diisi; CSP dilonggarkan khusus host Google Analytics. */
+const ga =
+  process.env.NEXT_PUBLIC_APP_ENV === "production" && Boolean(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID);
 
 /**
  * Content Security Policy statis (PRD 19). Tanpa nonce agar halaman publik tetap bisa
@@ -10,11 +13,15 @@ const isDev = process.env.NODE_ENV !== "production";
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}${ga ? " https://www.googletagmanager.com" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob:${ga ? " https://*.google-analytics.com https://*.googletagmanager.com" : ""}`,
   "font-src 'self'",
-  "connect-src 'self' https://*.sentry.io https://*.ingest.sentry.io",
+  `connect-src 'self' https://*.sentry.io https://*.ingest.sentry.io${
+    ga
+      ? " https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com"
+      : ""
+  }`,
   "frame-src 'self' https://challenges.cloudflare.com",
   "frame-ancestors 'none'",
   "form-action 'self'",

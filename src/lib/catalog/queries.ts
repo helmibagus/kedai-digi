@@ -16,11 +16,19 @@ export type CatalogSort = (typeof SORTS)[number];
 
 export const PAGE_SIZE = 24;
 
-/** Produk yang tampil & boleh dibeli. */
-export const publicWhere: Prisma.ProductWhereInput = {
+/**
+ * Produk yang punya halaman publik: disetujui & kategorinya aktif. Produk yang stoknya habis
+ * di supplier TETAP punya halaman (status "Stok habis"), bukan 404 (PRD 17).
+ */
+export const visibleWhere: Prisma.ProductWhereInput = {
   status: "APPROVED",
-  supplierProducts: { some: { isAvailable: true } },
   OR: [{ categoryId: null }, { category: { isBlocked: false, isActive: true } }],
+};
+
+/** Produk yang tampil di daftar & boleh dibeli: terlihat + ada sumber supplier yang tersedia. */
+export const publicWhere: Prisma.ProductWhereInput = {
+  ...visibleWhere,
+  supplierProducts: { some: { isAvailable: true } },
 };
 
 const cardSelect = {
@@ -144,7 +152,7 @@ export async function getPublicProduct(slug: string) {
   cacheTag(CATALOG_TAG);
   cacheLife("hours");
   return db.product.findFirst({
-    where: { AND: [publicWhere, { slug }] },
+    where: { AND: [visibleWhere, { slug }] },
     select: {
       ...cardSelect,
       description: true,
@@ -158,10 +166,16 @@ export async function getPublicProduct(slug: string) {
       metaTitle: true,
       metaDescription: true,
       updatedAt: true,
+      // Sumber tersedia termurah; bila tidak ada yang tersedia, sumber apa pun (untuk status habis).
       supplierProducts: {
-        where: { isAvailable: true },
-        select: { externalId: true, stock: true, lastSyncedAt: true, supplier: { select: { code: true } } },
-        orderBy: { costIdr: "asc" },
+        select: {
+          externalId: true,
+          stock: true,
+          isAvailable: true,
+          lastSyncedAt: true,
+          supplier: { select: { code: true } },
+        },
+        orderBy: [{ isAvailable: "desc" }, { costIdr: "asc" }],
         take: 1,
       },
     },
@@ -173,7 +187,7 @@ export async function listSitemapEntries() {
   cacheTag(CATALOG_TAG);
   cacheLife("hours");
   const [products, categories] = await Promise.all([
-    db.product.findMany({ where: publicWhere, select: { slug: true, updatedAt: true }, take: 45_000 }),
+    db.product.findMany({ where: visibleWhere, select: { slug: true, updatedAt: true }, take: 45_000 }),
     listPublicCategoriesUncached(),
   ]);
   return { products, categories };

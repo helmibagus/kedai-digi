@@ -22,7 +22,7 @@ export default function CatalogPage({ searchParams }: PageProps<"/produk">) {
   return (
     <Storefront>
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
-        <Breadcrumbs items={[{ href: "/", label: "Beranda" }, { label: "Produk" }]} />
+        <Breadcrumbs items={[{ href: "/", label: "Beranda" }, { label: "Produk" }]} path="/produk" />
         <h1 className="text-h1">Semua produk</h1>
         <Suspense fallback={<ProductGridSkeleton />}>
           <CatalogResults searchParams={searchParams} />

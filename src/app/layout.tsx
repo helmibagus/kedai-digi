@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
+import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import localFont from "next/font/local";
 import { publicSiteUrl } from "@/lib/brand";
 import "./globals.css";
@@ -28,15 +30,27 @@ export const metadata: Metadata = {
     template: "%s | Kedai Digi",
   },
   description:
-    "Marketplace produk digital untuk Indonesia: top up, voucher, langganan, dan layanan digital. Bayar pakai QRIS, diproses otomatis.",
+    "Toko dan marketplace produk digital Indonesia: jual akun digital dan layanan digital dengan harga final. Isi saldo via QRIS, pesanan dikirim otomatis.",
   applicationName: "Kedai Digi",
   openGraph: {
     type: "website",
     locale: "id_ID",
     siteName: "Kedai Digi",
   },
-  robots: { index: true, follow: true },
+  // Tanpa robots default: halaman mengindeks secara bawaan, dan halaman yang tidak boleh
+  // diindeks (404, dashboard, admin, checkout) cukup menambah "noindex" tanpa tag ganda yang bertentangan.
+  // Verifikasi Google Search Console lewat tag meta (isi GOOGLE_SITE_VERIFICATION di Vercel).
+  ...(process.env.GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } }
+    : {}),
 };
+
+/** GA4 hanya di production dan bila ID diisi (PRD 17). */
+const GA_ID =
+  process.env.NEXT_PUBLIC_APP_ENV === "production" &&
+  /^G-[A-Z0-9]{4,20}$/.test(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "")
+    ? process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID
+    : undefined;
 
 export const viewport: Viewport = {
   themeColor: "#0F5E4A",
@@ -55,6 +69,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Lewati ke konten
         </a>
         {children}
+        {GA_ID ? (
+          <Suspense fallback={null}>
+            <GoogleAnalytics id={GA_ID} />
+          </Suspense>
+        ) : null}
       </body>
     </html>
   );

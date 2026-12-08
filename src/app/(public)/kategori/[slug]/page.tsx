@@ -13,7 +13,7 @@ export async function generateMetadata({
 }: PageProps<"/kategori/[slug]">): Promise<Metadata> {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const category = await getPublicCategory(slug);
-  if (!category) return { title: "Kategori tidak ditemukan", robots: { index: false } };
+  if (!category) notFound();
   return {
     title: category.metaTitle ?? `${presentCategory(category.name)} — harga final, proses otomatis`,
     description:
@@ -53,6 +53,7 @@ async function CategoryContent({
           { href: "/produk", label: "Produk" },
           { label: presentCategory(category.name) },
         ]}
+        path={`/kategori/${category.slug}`}
       />
       <div className="flex flex-col gap-2">
         <h1 className="text-h1">{presentCategory(category.name)}</h1>
