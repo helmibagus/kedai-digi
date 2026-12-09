@@ -34,9 +34,11 @@ function GroupIcon({ label, className }: { label: string; className: string }) {
 }
 
 const SIZES = {
+  xs: { box: "size-6 rounded-md", glyph: "size-3.5" },
   sm: { box: "size-10 rounded-md", glyph: "size-5" },
   md: { box: "size-12 rounded-lg", glyph: "size-6" },
   lg: { box: "size-16 rounded-xl", glyph: "size-8" },
+  xl: { box: "size-20 rounded-2xl", glyph: "size-10" },
 } as const;
 
 /**

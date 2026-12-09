@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { LevelLadder } from "@/components/catalog/level-ladder";
 import { ProductGrid, ProductGridSkeleton } from "@/components/catalog/product-card";
+import { ProductLogo } from "@/components/catalog/product-logo";
 import { SearchBar } from "@/components/catalog/search-bar";
 import { ShelfTabs } from "@/components/catalog/shelf-tabs";
 import { JsonLd } from "@/components/seo/json-ld";
@@ -11,10 +12,12 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { getPublicLoyaltyConfig } from "@/server/account/loyalty";
+import { brandFor } from "@/server/catalog/brands";
 import { presentCategory, presentName } from "@/server/catalog/present";
 import { getHomeSections } from "@/server/catalog/queries";
 import { organizationLd, websiteLd } from "@/server/seo/json-ld";
 import { formatRupiah } from "@/shared/format";
+import { cn } from "@/shared/utils";
 import { formatPercentBps, levelUnitPrice, toLevelDto, type LoyaltyLevel } from "@/shared/loyalty";
 
 /**
@@ -35,14 +38,14 @@ export default function HomePage() {
             aria-hidden="true"
             className="motif-tenda absolute inset-x-0 top-0 h-6 opacity-20 [--tenda-size:56px]"
           />
-          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-16 sm:pb-20 sm:pt-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-16 sm:pb-20 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14">
             <div className="flex flex-col gap-6">
               <h1 className="max-w-2xl text-h1 text-balance sm:text-display">
                 Kedai produk digital, langsung jadi.
               </h1>
               <p className="max-w-xl text-body-lg text-putih/90">
-                Akun digital, langganan aplikasi, dan kode digital dengan harga final. Isi saldo lewat QRIS dari
-                bank atau e-wallet apa pun, data pesanan muncul di akunmu.
+                Akun media sosial, email, dan layanan digital dengan harga final. Bayar pakai saldo atau QRIS
+                langsung, data akun muncul di halaman pesananmu.
               </p>
               <div className="max-w-xl rounded-lg bg-card p-2 text-foreground shadow-angkat">
                 <SearchBar size="lg" />
@@ -60,7 +63,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <ol aria-label="Cara belanja" className="grid grid-cols-3 gap-2 sm:hidden">
+            <ol aria-label="Cara belanja" className="grid grid-cols-3 gap-2 lg:hidden">
               {LANGKAH.map((l, i) => (
                 <li key={l} className="flex flex-col gap-1.5 rounded-lg bg-hijau-tua/70 p-3">
                   <span className="grid size-7 place-items-center rounded-full bg-kunyit text-caption font-bold text-tinta">
@@ -71,9 +74,9 @@ export default function HomePage() {
               ))}
             </ol>
 
-            <div className="hidden justify-center sm:flex lg:justify-end">
-              <Suspense fallback={<Receipt product={null} level={null} />}>
-                <HeroReceipt />
+            <div className="hidden lg:block">
+              <Suspense fallback={<div className="aspect-[4/3] rounded-2xl bg-putih/5" aria-hidden="true" />}>
+                <HeroShowcase />
               </Suspense>
             </div>
           </div>
@@ -135,37 +138,85 @@ const FAQ = [
   },
 ];
 
-/** Produk yang sering dibeli: jalan pintas di bawah kolom pencarian. */
+/** Kategori dari produk yang paling sering dibeli: jalan pintas di bawah kolom pencarian. */
 async function OftenBought() {
   await connection();
   const { popular } = await getHomeSections();
-  const items = popular.slice(0, 4);
-  if (!items.length) return null;
+  const seen = new Set<string>();
+  const cats = popular
+    .map((p) => p.category)
+    .filter((c): c is NonNullable<typeof c> => Boolean(c) && !seen.has(c!.slug) && Boolean(seen.add(c!.slug)))
+    .slice(0, 5);
+  if (!cats.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-caption text-putih/75">Sering dibeli:</span>
-      {items.map((p) => (
+      {cats.map((c) => (
         <Link
-          key={p.id}
-          href={`/produk/${p.slug}`}
-          className="inline-flex min-h-9 items-center rounded-full border border-putih/30 px-3 text-caption font-semibold transition-colors hover:border-kunyit hover:text-kunyit"
+          key={c.slug}
+          href={`/kategori/${c.slug}`}
+          className="inline-flex min-h-10 items-center gap-2 rounded-full bg-putih/10 py-1 pl-1.5 pr-3.5 text-caption font-semibold ring-1 ring-putih/15 transition-colors hover:bg-putih/20"
         >
-          {presentName(p.name).title}
+          <ProductLogo category={c.name} size="xs" className="shadow-none" />
+          {presentCategory(c.name)}
         </Link>
       ))}
     </div>
   );
 }
 
-async function HeroReceipt() {
+/**
+ * Etalase di sisi kanan hero: dinding logo merek dari kategori yang benar-benar dijual
+ * (bisa diklik), dengan struk contoh di depannya.
+ */
+async function HeroShowcase() {
   await connection();
-  const [{ popular }, loyalty] = await Promise.all([getHomeSections(), getPublicLoyaltyConfig()]);
+  const [{ popular, categories }, loyalty] = await Promise.all([getHomeSections(), getPublicLoyaltyConfig()]);
+  const tiles = [...categories]
+    .sort(
+      (a, b) =>
+        Number(Boolean(brandFor(b.name))) - Number(Boolean(brandFor(a.name))) ||
+        b.productCount - a.productCount,
+    )
+    .slice(0, 7);
+  // Dua slot kiri bawah dikosongkan untuk struk.
+  const slots: Array<(typeof tiles)[number] | null> = [
+    ...tiles.slice(0, 3),
+    null,
+    ...tiles.slice(3, 5),
+    null,
+    ...tiles.slice(5, 7),
+  ];
   const p = popular[0];
   return (
-    <Receipt
-      product={p ? { name: presentName(p.name).title, price: p.sellingPrice } : null}
-      level={loyalty.enabled ? (loyalty.levels[1] ?? loyalty.levels[0] ?? null) : null}
-    />
+    <div className="relative pb-10 pl-6">
+      <ul className="grid grid-cols-3 gap-3" aria-label="Kategori di Kedai Digi">
+        {slots.map((c, i) =>
+          c ? (
+            <li key={c.slug}>
+              <Link
+                href={`/kategori/${c.slug}`}
+                className="flex aspect-[5/4] flex-col items-center justify-center gap-2 rounded-2xl bg-putih/[0.07] p-3 ring-1 ring-putih/10 transition-colors hover:bg-putih/15"
+              >
+                <ProductLogo category={c.name} size="lg" />
+                <span className="flex flex-col items-center">
+                  <span className="max-w-full truncate text-label">{presentCategory(c.name)}</span>
+                  <span className="text-caption text-putih/60 tabular-nums">{c.productCount} produk</span>
+                </span>
+              </Link>
+            </li>
+          ) : (
+            <li key={`kosong-${i}`} aria-hidden="true" />
+          ),
+        )}
+      </ul>
+      <Receipt
+        compact
+        className="pointer-events-none absolute bottom-4 -left-12 w-64 -rotate-3"
+        product={p ? { name: presentName(p.name).title, price: p.sellingPrice } : null}
+        level={loyalty.enabled ? (loyalty.levels[1] ?? loyalty.levels[0] ?? null) : null}
+      />
+    </div>
   );
 }
 
@@ -173,30 +224,33 @@ async function HeroReceipt() {
 function Receipt({
   product,
   level,
+  className,
+  compact = false,
 }: {
   product: { name: string; price: bigint } | null;
   level: LoyaltyLevel | null;
+  className?: string;
+  /** Tanpa rincian bayar/data/proses (untuk etalase hero). */
+  compact?: boolean;
 }) {
-  const name = product?.name ?? "Canva Pro 1 Bulan";
-  const price = product?.price ?? 26_100n;
+  const name = product?.name ?? "Gmail Autoreg";
+  const price = product?.price ?? 12_000n;
   const paid = level ? levelUnitPrice(price, level.discountBps, 0n) : price;
   return (
     <figure
       aria-label="Contoh struk belanja"
-      className="kd-struk w-full max-w-sm rotate-1 bg-card px-6 pt-6 text-foreground shadow-angkat"
+      className={cn("kd-struk bg-card px-5 pt-5 text-foreground shadow-angkat", className)}
     >
       <figcaption className="flex items-baseline justify-between border-b border-dashed border-garis pb-3">
         <span className="text-label">Kedai Digi</span>
         <span className="text-caption text-muted-foreground">contoh struk</span>
       </figcaption>
-      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 py-4 text-body">
+      <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 py-4 text-body">
         <dt className="min-w-0 truncate">{name}</dt>
         <dd className="text-right tabular-nums">{formatRupiah(price)}</dd>
         {level && paid < price ? (
           <>
-            <dt className="text-success">
-              Diskon {level.name} ({formatPercentBps(level.discountBps)})
-            </dt>
+            <dt className="text-success">Diskon {formatPercentBps(level.discountBps)}</dt>
             <dd className="text-right text-success tabular-nums">−{formatRupiah(price - paid)}</dd>
           </>
         ) : null}
@@ -205,20 +259,26 @@ function Receipt({
           {formatRupiah(paid)}
         </dd>
       </dl>
-      <ul className="flex flex-col gap-2 border-t border-dashed border-garis pt-4 text-caption text-muted-foreground">
-        <li className="flex justify-between gap-4">
-          <span>Bayar</span>
-          <span className="text-foreground">Saldo, diisi via QRIS</span>
-        </li>
-        <li className="flex justify-between gap-4">
-          <span>Data akun</span>
-          <span className="text-foreground">Muncul di halaman pesanan</span>
-        </li>
-        <li className="flex justify-between gap-4">
-          <span>Proses</span>
-          <span className="text-foreground">Otomatis, biasanya hitungan detik</span>
-        </li>
-      </ul>
+      {compact ? (
+        <p className="border-t border-dashed border-garis pt-3 text-caption text-muted-foreground">
+          Bayar pakai saldo atau QRIS. Data akun muncul di halaman pesanan.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2 border-t border-dashed border-garis pt-4 text-caption text-muted-foreground">
+          <li className="flex justify-between gap-4">
+            <span>Bayar</span>
+            <span className="text-foreground">Saldo atau QRIS</span>
+          </li>
+          <li className="flex justify-between gap-4">
+            <span>Data akun</span>
+            <span className="text-foreground">Muncul di halaman pesanan</span>
+          </li>
+          <li className="flex justify-between gap-4">
+            <span>Proses</span>
+            <span className="text-foreground">Otomatis</span>
+          </li>
+        </ul>
+      )}
     </figure>
   );
 }
@@ -246,7 +306,9 @@ async function HomeCatalog() {
                   className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-label transition-colors hover:border-primary hover:text-primary"
                 >
                   {presentCategory(c.name)}
-                  <span className="text-caption font-normal text-muted-foreground tabular-nums">{c.productCount}</span>
+                  <span className="text-caption font-normal text-muted-foreground tabular-nums">
+                    {c.productCount}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -260,10 +322,24 @@ async function HomeCatalog() {
           titleId="rak"
           tabs={[
             ...(popular.length
-              ? [{ key: "laris", label: "Paling laris", href: "/produk", content: <ProductGrid products={popular} layout="rail" /> }]
+              ? [
+                  {
+                    key: "laris",
+                    label: "Paling laris",
+                    href: "/produk",
+                    content: <ProductGrid products={popular} layout="rail" />,
+                  },
+                ]
               : []),
             ...(newest.length
-              ? [{ key: "baru", label: "Baru masuk", href: "/produk?urut=terbaru", content: <ProductGrid products={newest} layout="rail" /> }]
+              ? [
+                  {
+                    key: "baru",
+                    label: "Baru masuk",
+                    href: "/produk?urut=terbaru",
+                    content: <ProductGrid products={newest} layout="rail" />,
+                  },
+                ]
               : []),
             ...byCategory.map((c) => ({
               key: `k-${c.slug}`,
@@ -289,7 +365,11 @@ async function HomeCatalog() {
           <div className="mt-8">
             <LevelLadder
               levels={toLevelDto(loyalty.levels)}
-              example={example ? { name: presentName(example.name).title, price: example.sellingPrice.toString() } : null}
+              example={
+                example
+                  ? { name: presentName(example.name).title, price: example.sellingPrice.toString() }
+                  : null
+              }
             />
           </div>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
