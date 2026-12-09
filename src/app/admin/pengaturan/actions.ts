@@ -3,6 +3,8 @@
 import { saveSiteSettings } from "@/server/ops/site-settings";
 import { BUSINESS_KEY, BUSINESS_TAG, getBusinessUncached } from "@/server/legal/business";
 import { businessFormSchema } from "@/server/legal/business-rules";
+import { BLOCKLIST_KEY, BLOCKLIST_TAG, getBlocklistUncached } from "@/server/security/blocklist";
+import { invalidEntries, parseEntries } from "@/server/security/blocklist-rules";
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -152,4 +154,33 @@ export async function saveBusinessAction(formData: FormData) {
   });
   updateTag(BUSINESS_TAG);
   back("usaha-disimpan");
+}
+
+/** Daftar blokir email / domain / IP (PRD 19). Berlaku untuk registrasi dan login pelanggan. */
+export async function saveBlocklistAction(formData: FormData) {
+  const user = await requirePermissionOrThrow("payments.configure");
+  const next = {
+    emails: parseEntries(String(formData.get("emails") ?? "")),
+    domains: parseEntries(String(formData.get("domains") ?? "")),
+    ips: parseEntries(String(formData.get("ips") ?? "")),
+  };
+  const bad = invalidEntries(next);
+  if (bad.length) {
+    redirect(
+      `/admin/pengaturan?pesan=blokir-tidak-valid&detail=${encodeURIComponent(bad.slice(0, 5).join(", "))}`,
+    );
+  }
+  const before = await getBlocklistUncached();
+  await saveSiteSettings({
+    actorId: user.id,
+    settings: [{ key: BLOCKLIST_KEY, value: next }],
+    audit: {
+      action: "security.blocklist.update",
+      entityId: BLOCKLIST_KEY,
+      before: { emails: before.emails.length, domains: before.domains.length, ips: before.ips.length },
+      after: next,
+    },
+  });
+  updateTag(BLOCKLIST_TAG);
+  back("blokir-disimpan");
 }

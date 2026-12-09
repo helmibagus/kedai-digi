@@ -17,6 +17,7 @@ import { hit, RATE_LIMITS } from "@/server/auth/rate-limit";
 import { emailSchema, isDisposableEmail, safeCallbackPath } from "@/server/auth/validation";
 import { getLogger } from "@/server/observability/logger";
 import { checkRegistration } from "@/server/ops/launch";
+import { isBlocked } from "@/server/security/blocklist";
 import { GATE_MESSAGES } from "@/server/ops/launch-rules";
 import { loginNeedsChallenge, TURNSTILE_FIELD, verifyTurnstile } from "@/server/security/turnstile";
 
@@ -50,6 +51,12 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     if (!(await verifyTurnstile(formData.get(TURNSTILE_FIELD), ip, "login"))) {
       return { error: "challenge", step: code ? "totp" : "password", challenge: true };
     }
+  }
+
+  // Daftar blokir (PRD 19) hanya untuk pelanggan, agar staf tidak terkunci karena salah isi IP.
+  if ((await isBlocked({ email, ip })) && (await homePathFor(email)) !== "/admin") {
+    log.warn({ ip }, "login ditolak daftar blokir");
+    return { error: "unknown", step: "password" };
   }
 
   try {
@@ -128,6 +135,11 @@ export async function registerAction(_prev: RegisterState, formData: FormData): 
 
   // Soft launch (PRD §25 Phase 9): kode undangan & kuota pelanggan. Dicek untuk semua email
   // agar hasilnya tidak membocorkan apakah sebuah email sudah terdaftar.
+  if (await isBlocked({ email: parsed.data.email, ip })) {
+    log.warn({ ip }, "registrasi ditolak daftar blokir");
+    return { formError: "Pendaftaran tidak dapat diproses. Hubungi kami lewat halaman Kontak." };
+  }
+
   const gate = await checkRegistration(formData.get("inviteCode"));
   if (!gate.ok) {
     return gate.reason === "invite_required" || gate.reason === "invite_invalid"

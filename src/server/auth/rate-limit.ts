@@ -13,6 +13,10 @@ export const RATE_LIMITS = {
   forgotPasswordPerEmail: { limit: 3, windowSec: 60 * 60 },
   resendVerificationPerEmail: { limit: 3, windowSec: 60 * 60 },
   twoFactorPerUser: { limit: 5, windowSec: 15 * 60 },
+  // PRD 19: batas transaksi per pengguna.
+  ordersPerUser: { limit: 30, windowSec: 60 * 60 },
+  depositsPerUser: { limit: 10, windowSec: 60 * 60 },
+  revealPerUser: { limit: 30, windowSec: 60 * 60 },
 } as const;
 
 export type RateLimitRule = { limit: number; windowSec: number };

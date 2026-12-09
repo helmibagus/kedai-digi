@@ -8,11 +8,13 @@ import { Input } from "@/components/ui/input";
 import { requirePermission } from "@/server/auth/session";
 import { env } from "@/server/env";
 import { getBusinessUncached } from "@/server/legal/business";
+import { getBlocklistUncached } from "@/server/security/blocklist";
 import { BUSINESS_FIELD_LABELS, missingBusinessFields } from "@/server/legal/business-rules";
 import { countCustomers, getLaunchSettings } from "@/server/ops/launch";
 import { hypercareDay, HYPERCARE_DAYS } from "@/server/ops/launch-rules";
 import { DEFAULT_MAINTENANCE_MESSAGE, getAlertSettings, getMaintenance } from "@/server/ops/settings";
 import {
+  saveBlocklistAction,
   saveBusinessAction,
   saveLaunchSettingsAction,
   saveOpsSettingsAction,
@@ -43,6 +45,11 @@ const MESSAGES: Record<string, { tone: "success" | "warning"; text: string }> = 
     text: "Identitas usaha disimpan. Halaman legal dan footer ikut diperbarui.",
   },
   "usaha-tidak-valid": { tone: "warning", text: "Identitas usaha tidak valid." },
+  "blokir-disimpan": {
+    tone: "success",
+    text: "Daftar blokir disimpan. Berlaku paling lambat beberapa menit.",
+  },
+  "blokir-tidak-valid": { tone: "warning", text: "Ada entri yang tidak valid:" },
 };
 
 export default function SettingsPage({ searchParams }: PageProps<"/admin/pengaturan">) {
@@ -64,6 +71,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/admin/pengaturan">, "
     countCustomers(),
     getBusinessUncached(),
   ]);
+  const blocklist = await getBlocklistUncached();
   const missingBusiness = missingBusinessFields(business);
   const detail = Array.isArray(sp.detail) ? sp.detail[0] : sp.detail;
   const day = hypercareDay(launch.startedAt, new Date());
@@ -265,6 +273,46 @@ async function Settings({ searchParams }: Pick<PageProps<"/admin/pengaturan">, "
         <ReauthFields id="launch" />
         <Button type="submit" className="w-fit">
           Simpan soft launch
+        </Button>
+      </form>
+
+      <form
+        action={saveBlocklistAction}
+        className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
+      >
+        <div className="flex flex-col gap-1">
+          <h2 className="text-h3">Daftar blokir</h2>
+          <p className="text-body text-muted-foreground">
+            Menolak registrasi dan login pelanggan dari email, domain email, atau IP berikut. Satu entri per
+            baris. IP boleh berupa awalan, mis. <span className="font-mono">203.0.113.*</span>. Akun staf
+            tidak terkena. Untuk akun yang sudah ada, pakai juga &quot;Tangguhkan akun&quot; di halaman
+            pelanggan.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {(
+            [
+              ["emails", "Email", blocklist.emails],
+              ["domains", "Domain email", blocklist.domains],
+              ["ips", "IP", blocklist.ips],
+            ] as const
+          ).map(([name, label, values]) => (
+            <div key={name} className="flex flex-col gap-1">
+              <label htmlFor={`blk-${name}`} className="text-caption text-muted-foreground">
+                {label} ({values.length})
+              </label>
+              <textarea
+                id={`blk-${name}`}
+                name={name}
+                rows={5}
+                defaultValue={values.join("\n")}
+                className="w-full rounded-md border border-input bg-card px-3 py-2 font-mono text-caption"
+              />
+            </div>
+          ))}
+        </div>
+        <Button type="submit" className="w-fit">
+          Simpan daftar blokir
         </Button>
       </form>
 

@@ -34,6 +34,7 @@ const ERRORS: Record<string, string> = {
   maintenance: "Pembelian sedang ditutup sementara untuk pemeliharaan. Coba lagi sebentar lagi.",
   setuju: "Centang pernyataan tanpa garansi untuk melanjutkan.",
   "tidak-valid": "Data checkout tidak valid. Muat ulang halaman lalu coba lagi.",
+  "terlalu-sering": "Terlalu banyak pembelian dalam satu jam. Coba lagi nanti atau hubungi CS.",
 };
 
 export default function CheckoutPage({ params, searchParams }: PageProps<"/checkout/[slug]">) {

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { hit, RATE_LIMITS } from "@/server/auth/rate-limit";
 import { requireUser } from "@/server/auth/session";
 import { getLogger } from "@/server/observability/logger";
 import { placeWalletOrder } from "@/server/orders/checkout";
@@ -38,6 +39,7 @@ export async function confirmCheckoutAction(formData: FormData) {
     );
   if (!parsed.success) back(raw.ack === "on" ? "tidak-valid" : "setuju");
   const input = parsed.data!;
+  if (!(await hit(`order:create:${user.id}`, RATE_LIMITS.ordersPerUser)).ok) back("terlalu-sering");
 
   const result = await placeWalletOrder({
     userId: user.id,
