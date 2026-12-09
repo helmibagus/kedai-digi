@@ -143,6 +143,21 @@ diganti/ditambah gateway lain tanpa mengubah alur deposit.
   supplier rendah, pesanan UNKNOWN, supplier menolak karena saldo, job gagal 2× berturut-turut, selisih
   rekonsiliasi, webhook gagal verifikasi berulang, tiket mendesak. Tiap alert dibatasi (dedupe).
 
+## SEO & konten (Phase 7)
+
+- **Metadata**: judul/deskripsi per halaman, canonical, Open Graph image dinamis (beranda, produk, artikel),
+  bahasa `id-ID`. Halaman privat (`/admin`, `/dashboard`, `/checkout`, auth) `noindex`.
+- **robots.txt** hanya mengizinkan indexing saat `NEXT_PUBLIC_APP_ENV=production`; Preview selalu disallow.
+- **Sitemap** `/sitemap.xml`: beranda, katalog, blog, FAQ (bila ada yang terbit), semua artikel terbit, semua
+  produk yang tampil — termasuk yang stok habis (halaman tetap ada, tombol beli nonaktif, `OutOfStock`).
+- **Structured data**: Organization + WebSite (SearchAction) di beranda, Product/Offer + BreadcrumbList di
+  produk, BreadcrumbList di kategori, FAQPage di `/faq`, Article di blog.
+- **CMS** `/admin/konten`: artikel markdown (disanitasi, link eksternal `nofollow`), jadwal terbit, slug terkunci
+  setelah terbit, tautan ke produk/kategori ditampilkan sebagai "Disebut di artikel ini"; FAQ bisa diurutkan,
+  dengan 10 contoh draft yang bisa diimpor.
+- **Env opsional**: `NEXT_PUBLIC_GA_MEASUREMENT_ID` (GA4, hanya production; CSP ikut dibuka otomatis,
+  tidak melacak halaman privat) dan `GOOGLE_SITE_VERIFICATION` (meta tag Search Console).
+
 ## Database & migrasi
 
 Migrasi ada di `prisma/migrations` dan sudah diterapkan ke Supabase project `kedai-digi`.

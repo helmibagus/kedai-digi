@@ -5,6 +5,7 @@ const LINKS = [
   { href: "/tentang-kami", label: "Tentang kami" },
   { href: "/kontak", label: "Kontak" },
   { href: "/faq", label: "FAQ" },
+  { href: "/blog", label: "Blog" },
   { href: "/syarat-ketentuan", label: "Syarat & ketentuan" },
   { href: "/kebijakan-privasi", label: "Kebijakan privasi" },
   { href: "/kebijakan-refund", label: "Kebijakan refund" },

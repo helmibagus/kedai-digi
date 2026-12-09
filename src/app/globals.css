@@ -19,7 +19,7 @@
   --kd-tinta: #1b2420;
   --kd-tinta-redup: #5b6b64;
   --kd-garis: #e6e0d4;
-  --kd-sukses: #17804f;
+  --kd-sukses: #15744a;
   --kd-peringatan: #9a5b00;
   --kd-galat: #c2412d;
 
@@ -206,4 +206,87 @@
 .deskripsi-produk strong {
   font-weight: 600;
   color: var(--foreground);
+}
+
+/* Isi artikel blog (markdown yang sudah disanitasi). */
+.artikel {
+  overflow-wrap: anywhere;
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+.artikel > * + * {
+  margin-top: 1.1rem;
+}
+.artikel h2 {
+  margin-top: 2rem;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+  text-wrap: balance;
+}
+.artikel h3,
+.artikel h4 {
+  margin-top: 1.5rem;
+  font-size: 1.2rem;
+  line-height: 1.35;
+  font-weight: 700;
+}
+.artikel a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.artikel ul,
+.artikel ol {
+  padding-left: 1.4rem;
+}
+.artikel ul {
+  list-style: disc;
+}
+.artikel ol {
+  list-style: decimal;
+}
+.artikel li + li {
+  margin-top: 0.35rem;
+}
+.artikel strong {
+  font-weight: 650;
+}
+.artikel blockquote {
+  border-left: 3px solid var(--primary);
+  padding-left: 1rem;
+  color: var(--muted-foreground);
+}
+.artikel code {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.9em;
+  background: var(--secondary);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+}
+.artikel pre {
+  overflow-x: auto;
+  background: var(--secondary);
+  border-radius: 8px;
+  padding: 1rem;
+}
+.artikel pre code {
+  background: none;
+  padding: 0;
+}
+.artikel img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.artikel table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.artikel th,
+.artikel td {
+  border: 1px solid var(--border);
+  padding: 0.4rem 0.6rem;
 }

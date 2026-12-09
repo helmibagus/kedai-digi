@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ProductGrid, ProductGridSkeleton } from "@/components/catalog/product-card";
 import { SearchBar } from "@/components/catalog/search-bar";
+import { JsonLd } from "@/components/seo/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { presentCategory } from "@/lib/catalog/present";
 import { getHomeSections } from "@/lib/catalog/queries";
+import { organizationLd, websiteLd } from "@/lib/seo/json-ld";
 
 /**
  * Homepage (PRD 6.1): hero + pencarian, kategori unggulan, produk populer & terbaru,
@@ -35,13 +37,14 @@ const KEUNGGULAN = [
   {
     icon: ShieldCheck,
     title: "Data dijaga",
-    body: "Kode voucher dan kredensial disimpan terenkripsi dan hanya bisa dibuka oleh kamu.",
+    body: "Data akun pesanan disimpan terenkripsi dan hanya bisa dibuka oleh kamu; setiap pembukaan tercatat.",
   },
 ];
 
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={[organizationLd(), websiteLd()]} />
       <SiteHeader />
       <main id="konten" className="flex-1">
         <section className="relative overflow-hidden bg-hijau-kedai text-putih">
@@ -51,11 +54,12 @@ export default function HomePage() {
           />
           <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-16 sm:py-24">
             <Badge variant="accent" className="w-fit">
-              Checkout QRIS segera hadir
+              Isi saldo via QRIS · pengiriman otomatis
             </Badge>
             <h1 className="max-w-2xl text-h1 sm:text-display">Kedai produk digital, langsung jadi.</h1>
             <p className="max-w-xl text-body-lg text-putih/90">
-              Top up, voucher, langganan, dan layanan digital. Bayar pakai QRIS, pesanan diproses otomatis.
+              Toko produk digital untuk akun digital dan layanan digital. Harga final, bayar dengan saldo,
+              data pesanan langsung tampil di akunmu.
             </p>
             <div className="max-w-xl rounded-lg bg-card p-2 text-foreground">
               <SearchBar size="lg" />
