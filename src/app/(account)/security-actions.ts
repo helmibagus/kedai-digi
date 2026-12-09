@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { signOut } from "@/auth";
+import { AccountDeletionError, deleteOwnAccount } from "@/server/account/privacy";
 import { writeAuditLog } from "@/server/audit";
 import { isStaff, requiresTwoFactor } from "@/server/auth/permissions";
 import { hit, RATE_LIMITS } from "@/server/auth/rate-limit";
@@ -105,4 +106,43 @@ export async function logoutAllDevicesAction() {
     });
   }
   await signOut({ redirectTo: "/login" });
+}
+
+export type DeleteAccountState = { error?: string };
+
+/** Hapus akun sendiri (anonimisasi). Wajib password (+2FA), ketik HAPUS, dan setuju saldo hangus. */
+export async function deleteAccountAction(
+  _prev: DeleteAccountState,
+  formData: FormData,
+): Promise<DeleteAccountState> {
+  const user = await requireUser();
+  if (
+    String(formData.get("confirm") ?? "")
+      .trim()
+      .toUpperCase() !== "HAPUS"
+  )
+    return { error: 'Ketik "HAPUS" untuk mengonfirmasi.' };
+  if (formData.get("forfeit") !== "on") return { error: "Centang pernyataan tentang saldo terlebih dahulu." };
+  const r = await verifyReauthentication(user.id, {
+    password: String(formData.get("password") ?? ""),
+    code: String(formData.get("code") ?? "").trim() || undefined,
+  });
+  if (!r.ok) {
+    return {
+      error:
+        r.reason === "rate_limited"
+          ? "Terlalu banyak percobaan. Coba lagi beberapa menit lagi."
+          : r.reason === "two_factor_required"
+            ? "Masukkan kode 2FA."
+            : "Password atau kode 2FA salah.",
+    };
+  }
+  try {
+    await deleteOwnAccount(user.id);
+  } catch (error) {
+    if (error instanceof AccountDeletionError) return { error: error.reasons.join(" ") };
+    throw error;
+  }
+  await signOut({ redirectTo: "/?akun=dihapus" });
+  return {};
 }

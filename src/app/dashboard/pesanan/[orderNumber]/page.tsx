@@ -1,4 +1,5 @@
 import { CircleAlert, FileText, Loader2, ShieldAlert } from "lucide-react";
+import { TrackEvent } from "@/components/analytics/track-event";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -49,6 +50,30 @@ async function OrderDetail({ params }: Pick<PageProps<"/dashboard/pesanan/[order
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       {processing.length ? <AutoRefresh untilIso={refreshUntil(order.createdAt)} intervalMs={4000} /> : null}
+      {order.status === "COMPLETED" || order.status === "PARTIAL" ? (
+        <TrackEvent
+          name="purchase"
+          params={{
+            currency: "IDR",
+            transaction_id: order.orderNumber,
+            value: Number(order.totalAmount - refundTotal),
+            items: order.items.map((i) => ({
+              item_id: i.product.slug,
+              item_name: presentName(i.productName).title,
+              price: Number(i.unitPrice),
+              quantity: i.quantity,
+            })),
+          }}
+          once={order.orderNumber}
+        />
+      ) : null}
+      {refundTotal > 0n ? (
+        <TrackEvent
+          name="refund"
+          params={{ currency: "IDR", transaction_id: order.orderNumber, value: Number(refundTotal) }}
+          once={`${order.orderNumber}:${refundTotal}`}
+        />
+      ) : null}
       <div className="flex flex-col gap-2">
         <Link href="/dashboard/pesanan" className="text-caption text-muted-foreground hover:underline">
           ← Pesanan saya

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { Field } from "@/components/forms/field";
+import { TrackEvent } from "@/components/analytics/track-event";
 import { Alert } from "@/components/ui/alert";
 import { Turnstile } from "@/components/forms/turnstile";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ export function RegisterForm({ inviteOnly = false }: { inviteOnly?: boolean }) {
   if (state.ok) {
     return (
       <div className="flex flex-col gap-4">
+        <TrackEvent name="sign_up" params={{ method: "email" }} />
         <Alert variant="success">
           <p className="font-semibold">Cek email kamu.</p>
           <p>

@@ -10,7 +10,7 @@ import { OrderStatusBadge } from "@/components/orders/status-badge";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getCustomer } from "@/server/admin/customers";
+import { getCustomer, getRiskSignals } from "@/server/admin/customers";
 import { can, type Role } from "@/server/auth/permissions";
 import { requirePermission } from "@/server/auth/session";
 import { formatDateTimeWib, formatRupiah } from "@/shared/format";
@@ -59,7 +59,7 @@ async function Customer({ params, searchParams }: PageProps<"/admin/pelanggan/[i
   if (!z.string().uuid().safeParse(id).success) notFound();
   const sp = await searchParams;
   const pesan = Array.isArray(sp.pesan) ? sp.pesan[0] : sp.pesan;
-  const c = await getCustomer(id);
+  const [c, risk] = await Promise.all([getCustomer(id), getRiskSignals(id)]);
   if (!c) notFound();
   const role = staff.role as Role;
   const canManage = can(role, "customers.manage");
@@ -91,6 +91,44 @@ async function Customer({ params, searchParams }: PageProps<"/admin/pelanggan/[i
       {frozen && c.wallet?.frozenReason ? (
         <Alert variant="warning">Alasan pembekuan: {c.wallet.frozenReason}</Alert>
       ) : null}
+
+      <section
+        aria-labelledby="risiko"
+        className={`flex flex-col gap-2 rounded-lg border p-4 ${risk.flags.length ? "border-warning/60 bg-warning-surface/40" : "border-border bg-card"}`}
+      >
+        <h2 id="risiko" className="text-h3">
+          Sinyal risiko
+        </h2>
+        {risk.flags.length ? (
+          <ul className="list-disc pl-5 text-body">
+            {risk.flags.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-body text-muted-foreground">Tidak ada sinyal yang perlu diperiksa.</p>
+        )}
+        <p className="text-caption text-muted-foreground">
+          90 hari: {risk.manualRefunds} refund manual · {risk.autoRefunds} refund otomatis (pesanan gagal) ·{" "}
+          {risk.reviewedDeposits} deposit pernah ditinjau. Ini petunjuk untuk diperiksa, bukan bukti; IP bisa
+          dipakai bersama.
+        </p>
+        {risk.sharedAccounts.length ? (
+          <ul className="flex flex-col gap-1 text-caption">
+            {risk.sharedAccounts.map((a) => (
+              <li key={a.id}>
+                <Link href={`/admin/pelanggan/${a.id}`} className="underline">
+                  {a.email}
+                </Link>{" "}
+                <span className="text-muted-foreground">
+                  · IP {a.ip} ·{" "}
+                  {a.status === "ACTIVE" ? "aktif" : a.status === "SUSPENDED" ? "ditangguhkan" : "dihapus"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
 
       <dl className="grid gap-3 sm:grid-cols-4">
         <Stat label="Saldo" value={formatRupiah(c.wallet?.balance ?? 0n)} />

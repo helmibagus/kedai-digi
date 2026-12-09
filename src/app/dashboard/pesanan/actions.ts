@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { z } from "zod";
-import { hit } from "@/server/auth/rate-limit";
+import { hit, RATE_LIMITS } from "@/server/auth/rate-limit";
 import { requireUser } from "@/server/auth/session";
 import { getLogger } from "@/server/observability/logger";
 import { DeliveryAccessError, revealDelivery } from "@/server/orders/delivery";
@@ -17,8 +17,8 @@ export type RevealResult =
 export async function revealDeliveryAction(orderItemId: string): Promise<RevealResult> {
   const user = await requireUser("/dashboard/pesanan");
   if (!z.string().uuid().safeParse(orderItemId).success) return { ok: false, error: "Tidak valid" };
-  const limit = await hit(`reveal:${user.id}`, { limit: 30, windowSec: 600 });
-  if (!limit.ok) return { ok: false, error: "Terlalu sering membuka data. Coba lagi beberapa menit lagi." };
+  const limit = await hit(`reveal:${user.id}`, RATE_LIMITS.revealPerUser);
+  if (!limit.ok) return { ok: false, error: "Terlalu sering membuka data. Coba lagi dalam 1 jam." };
   const h = await headers();
   try {
     const data = await revealDelivery({

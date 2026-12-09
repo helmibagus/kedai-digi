@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { hit } from "@/server/auth/rate-limit";
+import { hit, RATE_LIMITS } from "@/server/auth/rate-limit";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
 import { getLogger } from "@/server/observability/logger";
@@ -75,7 +75,7 @@ export async function createDeposit(input: {
     return { ok: false, message: "Akun kamu sedang ditinjau. Hubungi CS untuk melanjutkan deposit." };
   }
 
-  const limit = await hit(`deposit:create:${input.userId}`, { limit: 10, windowSec: 3600 });
+  const limit = await hit(`deposit:create:${input.userId}`, RATE_LIMITS.depositsPerUser);
   if (!limit.ok) return { ok: false, message: "Terlalu banyak permintaan deposit. Coba lagi nanti." };
 
   const reserved = await db.$transaction(async (tx) => {

@@ -6,6 +6,7 @@ import { PageSkeleton } from "@/components/account/app-shell";
 import { PrintButton } from "@/components/orders/print-button";
 import { requireUser } from "@/server/auth/session";
 import { BRAND } from "@/server/brand";
+import { getBusiness } from "@/server/legal/business";
 import { presentName } from "@/server/catalog/present";
 import { formatDateTimeWib, formatRupiah } from "@/shared/format";
 import { getUserOrder } from "@/server/orders/queries";
@@ -28,6 +29,7 @@ async function Invoice({ params }: Pick<PageProps<"/dashboard/pesanan/[orderNumb
   const order = await getUserOrder(user.id, orderNumber);
   if (!order?.invoice) notFound();
   const inv = order.invoice;
+  const biz = await getBusiness();
   const refunds = order.items.flatMap((i) => i.refunds);
   const refundTotal = refunds.reduce((s, r) => s + r.amount, 0n);
 
@@ -47,6 +49,24 @@ async function Invoice({ params }: Pick<PageProps<"/dashboard/pesanan/[orderNumb
           <div>
             <p className="text-h2 text-primary">{BRAND.name}</p>
             <p className="text-caption text-muted-foreground">{BRAND.tagline}</p>
+            {biz.legalName ? (
+              <p className="mt-2 text-caption text-muted-foreground">
+                {biz.legalName}
+                {biz.nib ? ` · NIB ${biz.nib}` : ""}
+                {biz.address ? (
+                  <>
+                    <br />
+                    {biz.address}
+                  </>
+                ) : null}
+                {biz.email ? (
+                  <>
+                    <br />
+                    {biz.email}
+                  </>
+                ) : null}
+              </p>
+            ) : null}
           </div>
           <div className="text-right">
             <h1 className="text-h3">Invoice</h1>

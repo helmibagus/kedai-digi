@@ -19,8 +19,6 @@ import {
   type AdminFilter,
 } from "@/server/catalog/admin-queries";
 import { formatDateTimeWib, formatRupiah } from "@/shared/format";
-import { LocalizeAllButton } from "@/components/admin/localize-all-button";
-import { countPendingLocalization } from "@/server/catalog/localize";
 import { presentName } from "@/server/catalog/present";
 import { getSupplierAdapter } from "@/server/supplier/registry";
 import { SupplierError, type SupplierAdapter } from "@/server/supplier/types";
@@ -100,11 +98,10 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
   const notice = NOTICES[one(sp.pesan) ?? ""];
   const n = Number(one(sp.n)) || 0;
 
-  const [counts, result, lastRun, pendingLocalization] = await Promise.all([
+  const [counts, result, lastRun] = await Promise.all([
     adminProductCounts(),
     listAdminProducts({ filter, q, page, sellableOnly: !showAll }),
     lastSyncRun(),
-    countPendingLocalization(),
   ]);
   const adapter = getSupplierAdapter();
   const hasSupplier = adapter !== null;
@@ -158,20 +155,10 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
         </Alert>
       ) : null}
 
-      <section
-        aria-labelledby="terjemahan"
-        className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4"
-      >
-        <h2 id="terjemahan" className="text-h3">
-          Judul &amp; deskripsi Bahasa Indonesia
-        </h2>
-        <p className="max-w-3xl text-caption text-muted-foreground">
-          AI menulis ulang judul, poin &ldquo;Yang kamu dapat&rdquo;, dan deskripsi dari teks supplier (hanya
-          produk yang bisa dijual). Hasilnya bisa kamu edit per produk; suntingan manual tidak akan ditimpa.
-          Produk baru juga diterjemahkan otomatis setiap malam.
-        </p>
-        <LocalizeAllButton pending={pendingLocalization} />
-      </section>
+      <p className="max-w-3xl text-caption text-muted-foreground">
+        Judul, poin &ldquo;Yang kamu dapat&rdquo;, dan deskripsi bisa diedit per produk (buka produk → Edit
+        konten). Suntingan manual tidak akan ditimpa sinkronisasi supplier.
+      </p>
 
       <nav aria-label="Status produk" className="-mx-4 overflow-x-auto px-4">
         <ul className="flex gap-1 border-b border-border">

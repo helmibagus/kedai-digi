@@ -9,6 +9,7 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
+import { TrackEvent } from "@/components/analytics/track-event";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -118,6 +119,14 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      <TrackEvent
+        name="view_item"
+        params={{
+          currency: "IDR",
+          value: Number(product.sellingPrice),
+          items: [{ item_id: product.slug, item_name: title, price: Number(product.sellingPrice) }],
+        }}
+      />
       <Breadcrumbs items={crumbs} path={`/produk/${product.slug}`} />
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">

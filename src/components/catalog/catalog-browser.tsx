@@ -1,4 +1,6 @@
 import { PackageSearch } from "lucide-react";
+import { presentProduct } from "@/server/catalog/present";
+import { TrackEvent } from "@/components/analytics/track-event";
 import Link from "next/link";
 import { Pagination } from "@/components/catalog/pagination";
 import { ProductGrid } from "@/components/catalog/product-card";
@@ -115,6 +117,17 @@ export async function CatalogBrowser({
 
       {result.items.length ? (
         <>
+          <TrackEvent
+            name="view_item_list"
+            params={{
+              item_list_name: q ? "Pencarian" : "Katalog",
+              items: result.items.slice(0, 20).map((p) => ({
+                item_id: p.slug,
+                item_name: presentProduct(p).title,
+                price: Number(p.sellingPrice),
+              })),
+            }}
+          />
           <ProductGrid products={result.items} priorityCount={4} />
           <Pagination page={result.page} pageCount={result.pageCount} hrefFor={(p) => href({ hal: p })} />
         </>

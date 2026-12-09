@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { AnalyticsConsent } from "@/components/analytics/analytics-consent";
+import { LoginEvent } from "@/components/analytics/track-event";
 import localFont from "next/font/local";
 import { publicSiteUrl } from "@/server/brand";
 import "./globals.css";
@@ -72,6 +73,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {GA_ID ? (
           <Suspense fallback={null}>
             <AnalyticsConsent gaId={GA_ID} />
+            <LoginEvent />
           </Suspense>
         ) : null}
       </body>

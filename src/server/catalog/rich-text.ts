@@ -104,3 +104,58 @@ function escapeHtml(s: string): string {
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
   );
 }
+
+/** Teks polos dari formulir admin (paragraf + daftar "- ") → HTML aman. */
+export function textToHtml(text: string): string {
+  const blocks = text
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+  const out: string[] = [];
+  for (const block of blocks) {
+    const lines = block
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const bullets = lines.filter((l) => /^[-*•]\s+/.test(l));
+    if (bullets.length && bullets.length === lines.length) {
+      out.push(`<ul>${lines.map((l) => `<li>${esc(l.replace(/^[-*•]\s+/, ""))}</li>`).join("")}</ul>`);
+    } else if (bullets.length) {
+      // Paragraf diikuti daftar dalam satu blok.
+      const head = lines.filter((l) => !/^[-*•]\s+/.test(l));
+      out.push(`<p>${head.map(esc).join("<br>")}</p>`);
+      out.push(`<ul>${bullets.map((l) => `<li>${esc(l.replace(/^[-*•]\s+/, ""))}</li>`).join("")}</ul>`);
+    } else {
+      out.push(`<p>${lines.map(esc).join("<br>")}</p>`);
+    }
+  }
+  return sanitizeDescription(out.join(""));
+}
+
+/** Kebalikan textToHtml, untuk formulir edit admin. */
+export function htmlToText(html: string | null | undefined): string {
+  if (!html) return "";
+  const safe = sanitizeDescription(html);
+  return safe
+    .replace(/<li>/g, "- ")
+    .replace(/<\/li>/g, "\n")
+    .replace(/<\/?(ul|ol)>/g, "\n")
+    .replace(/<br\s*\/?>/g, "\n")
+    .replace(/<\/(p|h3|h4)>/g, "\n\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function esc(s: string): string {
+  return s.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
+}

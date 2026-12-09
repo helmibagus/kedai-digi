@@ -307,4 +307,45 @@ describe.skipIf(!url)("Phase 6: tiket, pelanggan, laporan, maintenance (database
       true,
     );
   });
+
+  it("menghitung metrik operasional PRD §24 tanpa galat pada periode kosong maupun berisi", async () => {
+    const empty = await metrics.operationalMetrics(new Date("2000-01-01"), new Date("2000-01-02"));
+    expect(empty.payments.successRate).toBeNull();
+    expect(empty.supplier.failureRate).toBeNull();
+    const c = await user();
+    await db.order.create({
+      data: {
+        orderNumber: `KD-M-${randomUUID().slice(0, 8)}`,
+        userId: c.id,
+        status: "COMPLETED",
+        paymentMethod: "WALLET",
+        totalAmount: 1_000n,
+        idempotencyKey: randomUUID(),
+      },
+    });
+    const all = await metrics.operationalMetrics(
+      new Date(Date.now() - 3_600_000),
+      new Date(Date.now() + 60_000),
+    );
+    expect(all.conversion.newCustomers).toBeGreaterThanOrEqual(1);
+    expect(all.conversion.converted).toBeGreaterThanOrEqual(1);
+    expect(all.conversion.rate).not.toBeNull();
+  });
+
+  it("menandai akun lain yang memakai IP yang sama, tanpa menyertakan staf", async () => {
+    const a = await user();
+    const b = await user();
+    const staff = await user("SUPPORT");
+    const ip = `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+    for (const u of [a, b, staff]) {
+      await db.session.create({
+        data: { sessionToken: randomUUID(), userId: u.id, ip, expires: new Date(Date.now() + 86_400_000) },
+      });
+    }
+    const risk = await customers.getRiskSignals(a.id);
+    expect(risk.sharedAccounts.map((x) => x.id)).toEqual([b.id]);
+    expect(risk.flags[0]).toMatch(/IP yang sama/);
+    const alone = await customers.getRiskSignals((await user()).id);
+    expect(alone.flags).toEqual([]);
+  });
 });

@@ -4,7 +4,7 @@ import { db } from "@/server/db";
 
 /**
  * Kunci sederhana berbasis lease di SiteSetting, untuk pekerjaan yang tidak boleh berjalan
- * dua kali bersamaan (sinkron supplier, terjemahan AI). Atomik lewat INSERT … ON CONFLICT
+ * dua kali bersamaan (mis. sinkron supplier). Atomik lewat INSERT … ON CONFLICT
  * … WHERE; lease kedaluwarsa sendiri bila proses mati di tengah jalan. Waktu dibandingkan
  * memakai jam aplikasi, bukan now() database, agar selisih jam server tidak berpengaruh.
  */

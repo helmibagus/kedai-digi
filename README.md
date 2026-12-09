@@ -193,6 +193,15 @@ diganti/ditambah gateway lain tanpa mengubah alur deposit.
 - **Halaman legal** (S&K, Privasi, Refund, Produk, Tentang, Kontak) berisi draf lengkap yang membaca identitas usaha
   dari Admin → Pengaturan; tetap draf & `noindex` sampai semua field terisi. Data pesanan dihapus otomatis setelah
   masa simpan (job harian `delivery-purge`).
+- **Hak data pribadi**: pelanggan bisa mengunduh datanya (JSON) dan menghapus akun sendiri (anonimisasi, ledger
+  tetap utuh) di Akun → Keamanan akun.
+- **Keamanan & fraud (PRD 19)**: daftar blokir email/domain/IP untuk registrasi & login pelanggan (Admin →
+  Pengaturan), sinyal risiko di detail pelanggan (IP sama, refund manual berulang), batas 30 pesanan/jam,
+  10 deposit/jam, 30 buka data/jam per pengguna.
+- **Laporan (PRD 24)**: sukses/gagal pembayaran, biaya gateway, konversi, galat API supplier, saldo belum terpakai.
+  **Event GA4** sign_up, login, view_item_list, view_item, begin_checkout, deposit_created, add_payment_info,
+  deposit_paid, purchase, refund (hanya setelah persetujuan cookie, tanpa data pribadi).
+- **Konten produk** diedit manual oleh admin; lokalisasi AI (AI Gateway) sudah dihapus.
 - **Header toko** menampilkan saldo + _Akun_ untuk pelanggan, _Admin_ untuk staf, dan _Masuk/Daftar_ untuk tamu.
 - **CI** hanya memakai action milik GitHub (pnpm lewat Corepack).
 - **Dokumen**: `docs/ops/hypercare.md` (persiapan, rutinitas harian, evaluasi hari ke-14) dan

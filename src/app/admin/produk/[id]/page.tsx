@@ -1,4 +1,4 @@
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { getProductForEdit } from "@/server/catalog/admin-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -10,25 +10,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requirePermission } from "@/server/auth/session";
-import { htmlToText } from "@/server/catalog/localize-core";
+import { htmlToText } from "@/server/catalog/rich-text";
 import { presentName } from "@/server/catalog/present";
 import { sanitizeDescription } from "@/server/catalog/rich-text";
 import { formatDateTimeWib, formatRupiah } from "@/shared/format";
-import { relocalizeProductAction, updateProductContentAction } from "../localize-actions";
+import { updateProductContentAction } from "../content-actions";
 
 export const metadata: Metadata = { title: "Edit produk" };
-// Terjemahan ulang dengan AI berjalan sebagai Server Action di halaman ini.
-export const maxDuration = 60;
-
 const NOTICES: Record<string, { tone: "success" | "warning"; text: string }> = {
   disimpan: {
     tone: "success",
-    text: "Perubahan disimpan. Konten ini tidak akan ditimpa sinkron maupun AI otomatis.",
-  },
-  "ai-ok": { tone: "success", text: "Judul & deskripsi dibuat ulang dengan AI." },
-  "ai-gagal": {
-    tone: "warning",
-    text: "AI belum bisa memproses produk ini sekarang. Coba lagi nanti atau edit manual.",
+    text: "Perubahan disimpan. Konten ini tidak akan ditimpa sinkronisasi supplier.",
   },
   "tidak-valid": { tone: "warning", text: "Judul minimal 3 dan maksimal 90 karakter." },
 };
@@ -105,13 +97,6 @@ async function EditProduct({
               </Link>
             </Button>
           ) : null}
-          <form action={relocalizeProductAction}>
-            <input type="hidden" name="id" value={product.id} />
-            <Button type="submit" variant="secondary">
-              <Sparkles aria-hidden="true" />{" "}
-              {product.contentSource === "SUPPLIER" ? "Terjemahkan dengan AI" : "Buat ulang dengan AI"}
-            </Button>
-          </form>
         </div>
       </div>
 

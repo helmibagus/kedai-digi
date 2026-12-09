@@ -1,6 +1,9 @@
 import "server-only";
 import { db } from "@/server/db";
 
+/** Nama layanan supplier di ApiLog (lihat supplier/registry.ts). */
+const SUPPLIER_SERVICE = "hstockplus";
+
 /**
  * Angka penjualan untuk dashboard & laporan (PRD 15).
  *
@@ -134,4 +137,62 @@ export function todayWib(now = new Date()): string {
 
 export function addDays(day: string, n: number): string {
   return new Date(new Date(`${day}T00:00:00Z`).getTime() + n * 86400_000).toISOString().slice(0, 10);
+}
+
+/** Persen satu desimal, null bila penyebut 0. */
+export function ratePct(part: number, whole: number): number | null {
+  return whole > 0 ? Math.round((part / whole) * 1000) / 10 : null;
+}
+
+/**
+ * Metrik operasional PRD §24 untuk satu periode: tingkat sukses pembayaran, biaya
+ * gateway, konversi pelanggan baru, tingkat galat API supplier, dan saldo belum terpakai.
+ */
+export async function operationalMetrics(from: Date, to: Date) {
+  const [payments, fees, newCustomers, convertedCustomers, supplierCalls, supplierErrors, liabilities] =
+    await Promise.all([
+      db.payment.groupBy({ by: ["status"], where: { createdAt: { gte: from, lt: to } }, _count: true }),
+      db.payment.aggregate({
+        where: { status: "PAID", paidAt: { gte: from, lt: to } },
+        _sum: { fee: true },
+      }),
+      db.user.count({ where: { role: "CUSTOMER", createdAt: { gte: from, lt: to } } }),
+      db.user.count({
+        where: { role: "CUSTOMER", createdAt: { gte: from, lt: to }, orders: { some: {} } },
+      }),
+      db.apiLog.count({ where: { service: SUPPLIER_SERVICE, createdAt: { gte: from, lt: to } } }),
+      db.apiLog.count({
+        where: {
+          service: SUPPLIER_SERVICE,
+          createdAt: { gte: from, lt: to },
+          OR: [{ error: { not: null } }, { statusCode: { gte: 500 } }],
+        },
+      }),
+      db.wallet.aggregate({ _sum: { balance: true } }),
+    ]);
+  const count = (s: string) => payments.find((p) => p.status === s)?._count ?? 0;
+  const paid = count("PAID");
+  const failed = count("FAILED") + count("EXPIRED");
+  const finished = paid + failed;
+  return {
+    payments: {
+      paid,
+      failed,
+      open: count("PENDING") + count("WAITING_PAYMENT"),
+      successRate: ratePct(paid, finished),
+      failureRate: ratePct(failed, finished),
+      fees: fees._sum.fee ?? 0n,
+    },
+    conversion: {
+      newCustomers,
+      converted: convertedCustomers,
+      rate: ratePct(convertedCustomers, newCustomers),
+    },
+    supplier: {
+      calls: supplierCalls,
+      errors: supplierErrors,
+      failureRate: ratePct(supplierErrors, supplierCalls),
+    },
+    unusedBalance: liabilities._sum.balance ?? 0n,
+  };
 }
