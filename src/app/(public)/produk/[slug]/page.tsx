@@ -14,7 +14,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ComponentType } from "react";
-import { StockPill } from "@/components/catalog/product-card";
+import { ProductGrid, StockPill } from "@/components/catalog/product-card";
 import { ProductLogo } from "@/components/catalog/product-logo";
 import { Breadcrumbs, Storefront } from "@/components/catalog/storefront";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { publicSiteUrl } from "@/server/brand";
 import { getLiveStock } from "@/server/catalog/live-stock";
 import { presentCategory, presentName, presentProduct } from "@/server/catalog/present";
-import { getPublicProduct } from "@/server/catalog/queries";
+import { getPublicProduct, listRelatedProducts } from "@/server/catalog/queries";
 import { plainSummary, sanitizeDescription } from "@/server/catalog/rich-text";
 import { formatRupiah } from "@/shared/format";
 
@@ -280,7 +280,59 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
           </dl>
         </aside>
       </div>
+
+      {product.category ? (
+        <Suspense fallback={null}>
+          <Related categorySlug={product.category.slug} excludeSlug={product.slug} category={category} />
+        </Suspense>
+      ) : null}
+
+      {/* Ponsel: bilah beli menempel di bawah agar tombol selalu terjangkau saat menggulir. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-4 py-3 shadow-angkat backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-caption text-muted-foreground">{title}</p>
+            <p className="text-h3 text-primary tabular-nums">{formatRupiah(product.sellingPrice)}</p>
+          </div>
+          {source ? (
+            <Button asChild size="lg">
+              <Link href={`/checkout/${product.slug}?jumlah=${product.minQty}`}>Beli sekarang</Link>
+            </Button>
+          ) : (
+            <Button size="lg" disabled>
+              Stok habis
+            </Button>
+          )}
+        </div>
+      </div>
+      <div aria-hidden="true" className="h-20 lg:hidden" />
     </>
+  );
+}
+
+async function Related({
+  categorySlug,
+  excludeSlug,
+  category,
+}: {
+  categorySlug: string;
+  excludeSlug: string;
+  category: string | null;
+}) {
+  const items = await listRelatedProducts(categorySlug, excludeSlug);
+  if (!items.length) return null;
+  return (
+    <section aria-labelledby="terkait" className="flex flex-col gap-4 border-t border-border pt-8">
+      <div className="flex items-end justify-between gap-4">
+        <h2 id="terkait" className="text-h2">
+          Produk lain di {category ?? "kategori ini"}
+        </h2>
+        <Link href={`/kategori/${categorySlug}`} className="text-label text-primary hover:underline">
+          Lihat semua
+        </Link>
+      </div>
+      <ProductGrid products={items} />
+    </section>
   );
 }
 

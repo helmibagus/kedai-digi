@@ -1,43 +1,49 @@
 import { ArrowRight, BadgeCheck, QrCode, ShieldCheck, Zap } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { ProductGrid, ProductGridSkeleton } from "@/components/catalog/product-card";
 import { SearchBar } from "@/components/catalog/search-bar";
 import { JsonLd } from "@/components/seo/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { ProductLogo } from "@/components/catalog/product-logo";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
 import { presentCategory } from "@/server/catalog/present";
 import { getHomeSections } from "@/server/catalog/queries";
 import { organizationLd, websiteLd } from "@/server/seo/json-ld";
 
 /**
- * Homepage (PRD 6.1): hero + pencarian, kategori unggulan, produk populer & terbaru,
- * keunggulan, FAQ singkat. Bagian katalog dirender saat request (di dalam Suspense).
+ * Homepage (PRD 6.1): hero + pencarian + cara belanja, keunggulan, kategori, produk populer &
+ * terbaru, ajakan mendaftar, FAQ singkat (pola "feature-rich showcase", UI/UX Pro Max). Bagian katalog dirender saat request (di dalam Suspense).
  */
 const KEUNGGULAN = [
+  { icon: Zap, title: "Diproses otomatis", body: "Langsung diteruskan ke penyedia setelah bayar." },
+  { icon: QrCode, title: "Bayar pakai QRIS", body: "Semua aplikasi bank & e-wallet." },
+  { icon: BadgeCheck, title: "Harga final", body: "Tanpa biaya tersembunyi." },
+  { icon: ShieldCheck, title: "Data terenkripsi", body: "Hanya kamu yang bisa membukanya." },
+];
+
+const LANGKAH = [
   {
-    icon: Zap,
-    title: "Diproses otomatis",
-    body: "Setelah pembayaran terverifikasi, pesanan langsung dikirim ke supplier tanpa menunggu admin.",
+    n: 1,
+    title: "Isi saldo lewat QRIS",
+    body: "Scan dari aplikasi bank atau e-wallet. Saldo masuk otomatis.",
+    meta: "mulai Rp10.000",
   },
   {
-    icon: QrCode,
-    title: "Bayar pakai QRIS",
-    body: "Scan dari aplikasi bank atau e-wallet mana pun. Saldo masuk otomatis.",
+    n: 2,
+    title: "Pilih produk, bayar pakai saldo",
+    body: "Harga final, pesanan langsung diteruskan ke penyedia.",
+    meta: "satu klik",
   },
   {
-    icon: BadgeCheck,
-    title: "Harga final di depan",
-    body: "Harga yang kamu lihat adalah harga yang kamu bayar. Tanpa biaya tersembunyi.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Data dijaga",
-    body: "Data akun pesanan disimpan terenkripsi dan hanya bisa dibuka oleh kamu; setiap pembukaan tercatat.",
+    n: 3,
+    title: "Data akun muncul di pesananmu",
+    body: "Tersimpan terenkripsi, buka kapan saja dari akunmu.",
+    meta: "biasanya hitungan detik",
   },
 ];
 
@@ -52,44 +58,124 @@ export default function HomePage() {
             aria-hidden="true"
             className="motif-tenda absolute inset-x-0 top-0 h-6 opacity-20 [--tenda-size:56px]"
           />
-          <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-16 sm:py-24">
-            <Badge variant="accent" className="w-fit">
-              Isi saldo via QRIS · pengiriman otomatis
-            </Badge>
-            <h1 className="max-w-2xl text-h1 sm:text-display">Kedai produk digital, langsung jadi.</h1>
-            <p className="max-w-xl text-body-lg text-putih/90">
-              Toko produk digital untuk akun digital dan layanan digital. Harga final, bayar dengan saldo,
-              data pesanan langsung tampil di akunmu.
-            </p>
-            <div className="max-w-xl rounded-lg bg-card p-2 text-foreground">
-              <SearchBar size="lg" />
+          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:py-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <div className="flex flex-col gap-6">
+              <Badge variant="accent" className="w-fit">
+                Isi saldo via QRIS · pengiriman otomatis
+              </Badge>
+              <h1 className="max-w-2xl text-h1 text-balance sm:text-display">
+                Kedai produk digital, langsung jadi.
+              </h1>
+              <p className="max-w-xl text-body-lg text-putih/90">
+                Akun digital, langganan aplikasi, dan kode digital dengan harga final. Bayar dengan saldo,
+                data pesanan langsung tampil di akunmu.
+              </p>
+              <div className="max-w-xl rounded-lg bg-card p-2 text-foreground shadow-angkat">
+                <SearchBar size="lg" />
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Button asChild size="lg" variant="accent">
+                  <Link href="/produk">
+                    Lihat semua produk <ArrowRight aria-hidden="true" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="border-putih/40 bg-transparent text-putih hover:bg-hijau-tua hover:text-putih"
+                >
+                  <Link href="/register">Daftar gratis</Link>
+                </Button>
+              </div>
             </div>
+
+            <ol
+              aria-label="Cara belanja di Kedai Digi"
+              className="relative flex flex-col gap-3 rounded-xl bg-card p-4 text-foreground shadow-angkat sm:p-5"
+            >
+              <span
+                aria-hidden="true"
+                className="kd-draw absolute bottom-10 left-[2.15rem] top-10 w-0.5 bg-secondary sm:left-[2.4rem]"
+              />
+              {LANGKAH.map((l, i) => (
+                <li
+                  key={l.n}
+                  className="kd-rise relative flex gap-4 rounded-lg bg-krem p-3"
+                  style={{ "--i": i * 3 + 2 } as CSSProperties}
+                >
+                  <span
+                    className={
+                      "relative z-10 grid size-10 shrink-0 place-items-center rounded-full text-label font-bold " +
+                      (l.n === 3 ? "bg-hijau-kedai text-putih" : "bg-kunyit text-tinta")
+                    }
+                  >
+                    {l.n === 3 ? (
+                      <span
+                        aria-hidden="true"
+                        className="kd-ping absolute inset-0 rounded-full bg-hijau-kedai/40"
+                      />
+                    ) : null}
+                    <span className="relative">{l.n}</span>
+                  </span>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-label">{l.title}</span>
+                    <span className="text-caption text-muted-foreground">{l.body}</span>
+                    <span className="mt-1 w-fit rounded-full bg-secondary px-2 py-0.5 text-caption font-semibold text-primary">
+                      {l.meta}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
           </div>
+        </section>
+
+        <section aria-label="Keunggulan Kedai Digi" className="border-b border-border bg-card">
+          <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-x-4 gap-y-4 px-4 py-5 lg:grid-cols-4">
+            {KEUNGGULAN.map(({ icon: Icon, title, body }) => (
+              <li key={title} className="flex items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-md bg-secondary text-primary">
+                  <Icon aria-hidden="true" className="size-5" />
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-label">{title}</span>
+                  <span className="text-caption text-muted-foreground">{body}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <Suspense fallback={<HomeCatalogSkeleton />}>
           <HomeCatalog />
         </Suspense>
 
-        <section aria-labelledby="keunggulan" className="motif-piksel">
-          <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
-            <h2 id="keunggulan" className="text-h2">
-              Kenapa belanja di Kedai Digi
-            </h2>
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {KEUNGGULAN.map(({ icon: Icon, title, body }) => (
-                <Card key={title}>
-                  <CardHeader>
-                    <span className="flex size-10 items-center justify-center rounded-md bg-secondary text-primary">
-                      <Icon aria-hidden="true" className="size-5" />
-                    </span>
-                    <CardTitle>{title}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-body text-muted-foreground">{body}</p>
-                  </CardContent>
-                </Card>
-              ))}
+        <section aria-labelledby="ajakan" className="mx-auto max-w-6xl px-4 pt-14">
+          <div className="motif-piksel relative overflow-hidden rounded-xl bg-hijau-tua px-6 py-10 text-putih sm:px-10">
+            <div className="relative flex flex-col items-start gap-5 md:flex-row md:items-center md:justify-between">
+              <div className="flex max-w-xl flex-col gap-2">
+                <h2 id="ajakan" className="text-h2 text-balance">
+                  Isi saldo sekali, belanja kapan saja.
+                </h2>
+                <p className="text-body text-putih/85">
+                  Daftar gratis dengan email, isi saldo mulai Rp10.000 lewat QRIS, lalu beli produk dengan
+                  satu klik.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Button asChild size="lg" variant="accent">
+                  <Link href="/register">Buat akun</Link>
+                </Button>
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="border-putih/40 bg-transparent text-putih hover:bg-hijau-kedai hover:text-putih"
+                >
+                  <Link href="/produk">Jelajahi katalog</Link>
+                </Button>
+              </div>
             </div>
           </div>
         </section>
@@ -148,18 +234,31 @@ async function HomeCatalog() {
     <>
       {categories.length ? (
         <section aria-labelledby="kategori" className="mx-auto max-w-6xl px-4 pt-12">
-          <h2 id="kategori" className="text-h2">
-            Kategori pilihan
-          </h2>
-          <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {categories.map((c) => (
-              <li key={c.slug}>
+          <div className="flex items-end justify-between gap-4">
+            <h2 id="kategori" className="text-h2">
+              Belanja per kategori
+            </h2>
+            <Link
+              href="/produk"
+              className="hidden items-center gap-1 text-label text-primary hover:underline sm:inline-flex"
+            >
+              Semua produk <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </div>
+          <ul className="-mx-4 mt-5 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-5">
+            {categories.map((c, i) => (
+              <li key={c.slug} className="kd-rise shrink-0 snap-start" style={{ "--i": i } as CSSProperties}>
                 <Link
                   href={`/kategori/${c.slug}`}
-                  className="flex h-full flex-col gap-1 rounded-lg border border-border bg-card p-4 hover:border-primary"
+                  className="group flex h-full min-w-44 items-center gap-3 rounded-lg border border-border bg-card p-3 transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-kartu motion-reduce:transition-none sm:min-w-0"
                 >
-                  <span className="text-label">{presentCategory(c.name)}</span>
-                  <span className="text-caption text-muted-foreground">{c.productCount} produk</span>
+                  <ProductLogo category={c.name} size="sm" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-label group-hover:text-primary">
+                      {presentCategory(c.name)}
+                    </span>
+                    <span className="text-caption text-muted-foreground">{c.productCount} produk</span>
+                  </span>
                 </Link>
               </li>
             ))}

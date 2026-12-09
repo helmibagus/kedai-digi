@@ -107,11 +107,17 @@ export async function getHomeSections() {
 
   const [popular, newest, categories] = await Promise.all([
     db.product.findMany({ where: publicWhere, select: cardSelect, orderBy: ORDER.populer, take: 8 }),
-    db.product.findMany({ where: publicWhere, select: cardSelect, orderBy: ORDER.terbaru, take: 8 }),
+    db.product.findMany({ where: publicWhere, select: cardSelect, orderBy: ORDER.terbaru, take: 16 }),
     listPublicCategoriesUncached(),
   ]);
-  const featured = categories.filter((c) => c.isFeatured);
-  return { popular, newest, categories: featured.length ? featured : categories.slice(0, 8) };
+  // Kategori unggulan dulu, lalu sisanya; "Baru masuk" tidak mengulang produk "Paling laris".
+  const ordered = [...categories.filter((c) => c.isFeatured), ...categories.filter((c) => !c.isFeatured)];
+  const popularIds = new Set(popular.map((p) => p.id));
+  return {
+    popular,
+    newest: newest.filter((p) => !popularIds.has(p.id)).slice(0, 8),
+    categories: ordered.slice(0, 10),
+  };
 }
 
 async function listPublicCategoriesUncached() {
@@ -197,4 +203,17 @@ export function parseSort(value: unknown): CatalogSort {
   return typeof value === "string" && (SORTS as readonly string[]).includes(value)
     ? (value as CatalogSort)
     : "populer";
+}
+
+/** Produk lain di kategori yang sama (paling laris dulu), untuk halaman produk. */
+export async function listRelatedProducts(categorySlug: string, excludeSlug: string, take = 4) {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+  cacheLife("hours");
+  return db.product.findMany({
+    where: { ...publicWhere, category: { slug: categorySlug }, slug: { not: excludeSlug } },
+    select: cardSelect,
+    orderBy: ORDER.populer,
+    take,
+  });
 }

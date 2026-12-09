@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   AtSign,
   Gamepad2,
   Gift,
@@ -11,6 +12,7 @@ import {
   Zap,
 } from "lucide-react";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { ProductLogo } from "@/components/catalog/product-logo";
 import { Badge } from "@/components/ui/badge";
 import { presentCategory, presentProduct, stockLabel } from "@/server/catalog/present";
@@ -103,7 +105,7 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
       href={`/produk/${product.slug}`}
       prefetch={priority ? true : undefined}
       title={title}
-      className="group flex h-full flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-kartu sm:p-4 transition-shadow hover:shadow-angkat focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="group flex h-full cursor-pointer flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-kartu transition duration-200 ease-out hover:-translate-y-1 hover:border-primary/40 hover:shadow-angkat focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-4"
     >
       {product.imageUrl?.startsWith("/") ? (
         <ProductThumb
@@ -151,7 +153,13 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
       ) : null}
       <div className="mt-auto flex flex-col gap-1 border-t border-border pt-3 sm:flex-row sm:items-end sm:justify-between sm:gap-2">
         <p className="text-harga text-foreground">{formatRupiah(product.sellingPrice)}</p>
-        <StockPill stock={stock} className="whitespace-nowrap sm:pb-1" />
+        <span className="flex items-center gap-2">
+          <StockPill stock={stock} className="whitespace-nowrap sm:pb-1" />
+          <ArrowRight
+            aria-hidden="true"
+            className="hidden size-4 -translate-x-1 text-primary opacity-0 transition duration-200 group-hover:translate-x-0 group-hover:opacity-100 sm:block"
+          />
+        </span>
       </div>
     </Link>
   );
@@ -167,7 +175,7 @@ export function ProductGrid({
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
       {products.map((p, i) => (
-        <li key={p.id} className="flex">
+        <li key={p.id} className="kd-rise flex" style={{ "--i": Math.min(i, 8) } as CSSProperties}>
           <div className="flex w-full [&>a]:w-full">
             <ProductCard product={p} priority={i < priorityCount} />
           </div>

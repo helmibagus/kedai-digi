@@ -71,7 +71,7 @@ test("pelanggan tidak bisa masuk area admin", async ({ browser }) => {
 test("SUPER_ADMIN: login dengan 2FA dan melihat ringkasan", async ({ browser }) => {
   const admin = await as(browser, "admin");
   await admin.goto("/admin");
-  await expect(admin.getByText("Antrian kerja").first()).toBeVisible();
+  await expect(admin.getByText("Perlu tindakan sekarang").first()).toBeVisible();
   await expect(admin.getByText("Penjualan bersih").first()).toBeVisible();
   await admin.goto("/admin/pesanan?filter=ALL");
   await expect(admin.locator("text=/KD-\\d{6}-/").first()).toBeVisible();
