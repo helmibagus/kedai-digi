@@ -29,3 +29,12 @@ describe("resolvePeriod", () => {
     expect(daysIn(resolvePeriod({ periode: "7" }, NOW))).toHaveLength(7);
   });
 });
+
+describe("ratePct", () => {
+  it("persen satu desimal, null bila penyebut 0", async () => {
+    const { ratePct } = await import("./metrics");
+    expect(ratePct(1, 3)).toBe(33.3);
+    expect(ratePct(0, 0)).toBeNull();
+    expect(ratePct(5, 5)).toBe(100);
+  });
+});

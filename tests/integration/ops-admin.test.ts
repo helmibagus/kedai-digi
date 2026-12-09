@@ -307,4 +307,25 @@ describe.skipIf(!url)("Phase 6: tiket, pelanggan, laporan, maintenance (database
       true,
     );
   });
+
+  it("menghitung metrik operasional PRD §24 tanpa galat pada periode kosong maupun berisi", async () => {
+    const empty = await metrics.operationalMetrics(new Date("2000-01-01"), new Date("2000-01-02"));
+    expect(empty.payments.successRate).toBeNull();
+    expect(empty.supplier.failureRate).toBeNull();
+    const c = await user();
+    await db.order.create({
+      data: {
+        orderNumber: `KD-M-${randomUUID().slice(0, 8)}`,
+        userId: c.id,
+        status: "COMPLETED",
+        paymentMethod: "WALLET",
+        totalAmount: 1_000n,
+        idempotencyKey: randomUUID(),
+      },
+    });
+    const all = await metrics.operationalMetrics(new Date(Date.now() - 3_600_000), new Date(Date.now() + 60_000));
+    expect(all.conversion.newCustomers).toBeGreaterThanOrEqual(1);
+    expect(all.conversion.converted).toBeGreaterThanOrEqual(1);
+    expect(all.conversion.rate).not.toBeNull();
+  });
 });

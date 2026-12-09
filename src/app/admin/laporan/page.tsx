@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   depositsByDay,
+  operationalMetrics,
   salesByDay,
   sumSales,
   ticketStats,
@@ -43,12 +44,14 @@ async function Reports({ searchParams }: Pick<PageProps<"/admin/laporan">, "sear
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const period = resolvePeriod({ periode: one(sp.periode), dari: one(sp.dari), sampai: one(sp.sampai) });
   const { from, to } = wibRange(period.fromDay, period.toDay);
-  const [sales, deposits, top, tickets] = await Promise.all([
+  const [sales, deposits, top, tickets, ops] = await Promise.all([
     salesByDay(from, to),
     depositsByDay(from, to),
     topProducts(from, to),
     ticketStats(from, to),
+    operationalMetrics(from, to),
   ]);
+  const pct = (v: number | null) => (v === null ? "–" : `${v.toLocaleString("id-ID")}%`);
   const total = sumSales(sales);
   const depositTotal = deposits.reduce((s, d) => s + d.amount, 0n);
   const depositCount = deposits.reduce((s, d) => s + d.count, 0);
@@ -122,6 +125,37 @@ async function Reports({ searchParams }: Pick<PageProps<"/admin/laporan">, "sear
         />
         <Stat label="Deposit masuk" value={formatRupiah(depositTotal)} hint={`${depositCount} transaksi`} />
       </dl>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-h3">Operasional</h2>
+        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat
+            label="Pembayaran berhasil"
+            value={pct(ops.payments.successRate)}
+            hint={`${ops.payments.paid} berhasil · ${ops.payments.failed} gagal/kedaluwarsa (${pct(ops.payments.failureRate)})`}
+          />
+          <Stat
+            label="Biaya gateway"
+            value={formatRupiah(ops.payments.fees)}
+            hint={`${ops.payments.open} pembayaran masih terbuka`}
+          />
+          <Stat
+            label="Konversi pelanggan baru"
+            value={pct(ops.conversion.rate)}
+            hint={`${ops.conversion.converted} dari ${ops.conversion.newCustomers} pendaftar sudah membeli`}
+          />
+          <Stat
+            label="Galat API supplier"
+            value={pct(ops.supplier.failureRate)}
+            hint={`${ops.supplier.errors} dari ${ops.supplier.calls} panggilan`}
+          />
+          <Stat
+            label="Saldo belum terpakai"
+            value={formatRupiah(ops.unusedBalance)}
+            hint="Kewajiban ke pelanggan saat ini, bukan pendapatan"
+          />
+        </dl>
+      </section>
 
       <section className="flex flex-col gap-2">
         <h2 className="text-h3">Per hari</h2>
