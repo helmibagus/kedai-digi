@@ -43,6 +43,9 @@ const schema = z.object({
 
   CRON_SECRET: z.string().min(16).optional(),
 
+  HSTOCKPLUS_API_KEY: z.string().min(8).optional(),
+  HSTOCKPLUS_BASE_URL: z.url().optional(),
+
   SENTRY_DSN: z.string().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 });

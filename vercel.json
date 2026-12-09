@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/cron/sync-products",
+      "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/cron/localize-products",
+      "schedule": "30 20 * * *"
+    }
+  ]
+}

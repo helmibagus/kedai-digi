@@ -17,6 +17,12 @@ export function SiteHeader() {
           >
             Produk
           </Link>
+          <Link
+            href="/produk?urut=terbaru"
+            className="hidden rounded-md px-3 py-2 text-label text-foreground hover:bg-secondary md:inline-flex"
+          >
+            Terbaru
+          </Link>
           <Button asChild variant="ghost" size="sm">
             <Link href="/login">Masuk</Link>
           </Button>

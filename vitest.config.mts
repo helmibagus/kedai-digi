@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import AlphabeticalSequencer from "./tests/integration/sequencer";
 
 export default defineConfig({
   resolve: {
@@ -10,6 +11,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Urutan file tetap (alfabetis) — penting untuk tes integrasi yang berbagi database.
+    sequence: { sequencer: AlphabeticalSequencer },
     include: ["src/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}"],
     coverage: {
       provider: "v8",

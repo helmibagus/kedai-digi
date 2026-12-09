@@ -66,6 +66,20 @@ enum ProductStatus {
   INACTIVE
 }
 
+/// Aturan harga (PRD §14). PERCENT memakai basis poin (1000 = 10%).
+enum PricingMode {
+  FIXED
+  PERCENT
+  CUSTOM
+}
+
+/// Asal judul/deskripsi produk yang tampil: teks supplier, hasil AI, atau suntingan admin.
+enum ContentSource {
+  SUPPLIER
+  AI
+  MANUAL
+}
+
 enum DeliveryType {
   CREDENTIAL
   CODE
@@ -326,19 +340,24 @@ model RateLimitBucket {
 // ─────────────────────────────────────────────────────────────
 
 model Category {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  slug            String   @unique
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug            String       @unique
   name            String
   description     String?
-  parentId        String?  @db.Uuid
-  sortOrder       Int      @default(0)
-  isActive        Boolean  @default(true)
+  parentId        String?      @db.Uuid
+  sortOrder       Int          @default(0)
+  isActive        Boolean      @default(true)
   /// Kategori diblokir: produk sinkronisasi di kategori ini otomatis REJECTED (PRD 6.8).
-  isBlocked       Boolean  @default(false)
+  isBlocked       Boolean      @default(false)
+  /// Tampil di "Kategori unggulan" beranda.
+  isFeatured      Boolean      @default(false)
+  /// Aturan harga kategori; kosong = pakai default global.
+  pricingMode     PricingMode?
+  pricingValue    BigInt?
   metaTitle       String?
   metaDescription String?
-  createdAt       DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
 
   parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
   children Category[] @relation("CategoryTree")
@@ -348,30 +367,47 @@ model Category {
 }
 
 model Product {
-  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  slug            String        @unique
-  name            String
-  description     String?
-  instructions    String?
-  categoryId      String?       @db.Uuid
+  id                  String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug                String        @unique
+  name                String
+  description         String?
+  instructions        String?
+  categoryId          String?       @db.Uuid
   /// Harga jual dalam rupiah (integer).
-  sellingPrice    BigInt
-  status          ProductStatus @default(DRAFT)
-  deliveryType    DeliveryType  @default(SERVICE)
+  sellingPrice        BigInt
+  status              ProductStatus @default(DRAFT)
+  deliveryType        DeliveryType  @default(SERVICE)
   /// Skema input checkout (PRD 6.2), divalidasi dengan Zod di client & server.
-  inputSchema     Json?
-  minQty          Int           @default(1)
-  maxQty          Int           @default(1)
-  warrantyDays    Int           @default(0)
-  warrantyTerms   String?
-  estimatedTime   String?
-  isFeatured      Boolean       @default(false)
-  metaTitle       String?
-  metaDescription String?
-  reviewedById    String?       @db.Uuid
-  reviewedAt      DateTime?     @db.Timestamptz(3)
-  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+  inputSchema         Json?
+  minQty              Int           @default(1)
+  maxQty              Int           @default(1)
+  warrantyDays        Int           @default(0)
+  warrantyTerms       String?
+  estimatedTime       String?
+  isFeatured          Boolean       @default(false)
+  imageUrl            String?
+  /// Aturan harga produk; kosong = ikut kategori / default global.
+  pricingMode         PricingMode?
+  pricingValue        BigInt?
+  /// Harga baru hasil sinkronisasi yang menunggu persetujuan admin (lonjakan > ambang).
+  pendingSellingPrice BigInt?
+  /// Alasan produk perlu ditinjau (produk baru, konten berubah, harga, blocklist).
+  reviewReason        String?
+  /// Jumlah unit terjual (untuk "Produk populer"); diperbarui saat pesanan selesai.
+  soldCount           Int           @default(0)
+  /// Asal konten tampil. Sinkron hanya menimpa nama/deskripsi bila SUPPLIER.
+  contentSource       ContentSource @default(SUPPLIER)
+  /// Poin "Yang kamu dapat" (Bahasa Indonesia), maks. 8.
+  highlights          String[]      @default([])
+  localizedAt         DateTime?     @db.Timestamptz(3)
+  /// contentHash supplier saat konten lokal dibuat; beda = konten supplier sudah berubah.
+  localizedFromHash   String?
+  metaTitle           String?
+  metaDescription     String?
+  reviewedById        String?       @db.Uuid
+  reviewedAt          DateTime?     @db.Timestamptz(3)
+  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @db.Timestamptz(3)
 
   category         Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   variants         ProductVariant[]
@@ -381,6 +417,9 @@ model Product {
 
   @@index([status])
   @@index([categoryId, status])
+  @@index([status, createdAt])
+  @@index([status, soldCount])
+  @@index([contentSource])
 }
 
 model ProductVariant {
@@ -425,6 +464,8 @@ model SupplierProduct {
   rawDescription   String?
   supplierPrice    Decimal   @db.Decimal(18, 6)
   supplierCurrency String    @default("IDR")
+  /// Modal per unit dalam rupiah pada sinkronisasi terakhir (sudah termasuk kurs + buffer).
+  costIdr          BigInt?
   stock            Int?
   minQty           Int?
   maxQty           Int?

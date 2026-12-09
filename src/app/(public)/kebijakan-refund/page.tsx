@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ComingSoonPage } from "@/components/coming-soon-page";
+import { NoWarrantyNotice } from "@/components/legal/no-warranty-notice";
 
 // Placeholder sampai konten final tersedia; tidak diindeks agar tidak tampil kosong di mesin pencari.
 export const metadata: Metadata = { title: "Kebijakan refund", robots: { index: false, follow: true } };
@@ -9,6 +10,8 @@ export default function Page() {
     <ComingSoonPage
       title="Kebijakan refund"
       description="Kebijakan Refund sedang ditinjau dan akan dipublikasikan sebelum peluncuran."
-    />
+    >
+      <NoWarrantyNotice />
+    </ComingSoonPage>
   );
 }

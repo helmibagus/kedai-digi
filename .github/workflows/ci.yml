@@ -67,6 +67,11 @@ jobs:
         run: pnpm db:migrate:deploy
       - name: Fail if migrations and schema.prisma differ
         run: pnpm db:drift
+      - name: Integration tests (catalog, curation, FX)
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/kedai_ci
+        # Berbagi satu database: jalankan file satu per satu.
+        run: pnpm test:integration
       - name: Database guards (no negative balance, append-only ledger, no double credit)
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
