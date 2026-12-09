@@ -190,6 +190,9 @@ diganti/ditambah gateway lain tanpa mengubah alur deposit.
 - **Pengajuan refund maker-checker**: SUPPORT mengajukan dari detail pesanan, FINANCE/ADMIN/SUPER_ADMIN (bukan
   pengaju) menyetujui dengan re-auth atau menolak. Saldo baru bergerak saat disetujui; total pengajuan terbuka +
   refund selesai tidak bisa melebihi nilai item. Antrean di Ringkasan, Hypercare, dan filter _Refund diajukan_.
+- **Halaman legal** (S&K, Privasi, Refund, Produk, Tentang, Kontak) berisi draf lengkap yang membaca identitas usaha
+  dari Admin → Pengaturan; tetap draf & `noindex` sampai semua field terisi. Data pesanan dihapus otomatis setelah
+  masa simpan (job harian `delivery-purge`).
 - **Header toko** menampilkan saldo + _Akun_ untuk pelanggan, _Admin_ untuk staf, dan _Masuk/Daftar_ untuk tamu.
 - **CI** hanya memakai action milik GitHub (pnpm lewat Corepack).
 - **Dokumen**: `docs/ops/hypercare.md` (persiapan, rutinitas harian, evaluasi hari ke-14) dan

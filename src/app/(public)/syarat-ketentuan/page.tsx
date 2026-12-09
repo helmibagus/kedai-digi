@@ -1,17 +1,20 @@
-import type { Metadata } from "next";
-import { ComingSoonPage } from "@/components/coming-soon-page";
-import { NoWarrantyNotice } from "@/components/legal/no-warranty-notice";
+import { TermsDoc } from "@/components/legal/docs/terms";
+import { LegalPage, legalMetadata } from "@/components/legal/legal-page";
 
-// Placeholder sampai konten final tersedia; tidak diindeks agar tidak tampil kosong di mesin pencari.
-export const metadata: Metadata = { title: "Syarat & ketentuan", robots: { index: false, follow: true } };
+export function generateMetadata() {
+  return legalMetadata(
+    "Syarat & ketentuan",
+    "Aturan memakai Kedai Digi: akun, saldo, pembelian, dan produk tanpa garansi.",
+  );
+}
 
 export default function Page() {
   return (
-    <ComingSoonPage
-      title="Syarat & ketentuan"
-      description="Dokumen Syarat & Ketentuan sedang ditinjau dan akan dipublikasikan sebelum peluncuran."
+    <LegalPage
+      title="Syarat & Ketentuan"
+      intro="Aturan memakai Kedai Digi: akun, saldo, pembelian, dan produk tanpa garansi."
     >
-      <NoWarrantyNotice />
-    </ComingSoonPage>
+      {(b) => <TermsDoc b={b} />}
+    </LegalPage>
   );
 }

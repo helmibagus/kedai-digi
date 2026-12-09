@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { CookieSettingsButton } from "@/components/analytics/analytics-consent";
 import { Logo } from "@/components/brand/logo";
+import { getBusiness } from "@/server/legal/business";
+import { formatWhatsapp } from "@/server/legal/business-rules";
 
 const LINKS = [
   { href: "/tentang-kami", label: "Tentang kami" },
@@ -47,11 +50,34 @@ export function SiteFooter() {
         </nav>
       </div>
       <div className="border-t border-putih/15">
-        {/* Identitas usaha & kontak pengaduan wajib tampil (PRD 6.9, 20) — diisi setelah badan usaha terdaftar. */}
-        <p className="mx-auto max-w-6xl px-4 py-4 text-caption text-putih/75">
-          © Kedai Digi. Harga yang tampil adalah harga final.
-        </p>
+        {/* Identitas usaha & kontak pengaduan wajib tampil (PRD 6.9, 20); diisi di Admin → Pengaturan. */}
+        <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-4 text-caption text-putih/75">
+          <Suspense fallback={null}>
+            <BusinessLine />
+          </Suspense>
+          <p>© Kedai Digi. Harga yang tampil adalah harga final.</p>
+        </div>
       </div>
     </footer>
+  );
+}
+
+async function BusinessLine() {
+  const b = await getBusiness();
+  if (!b.legalName) return null;
+  const parts = [
+    b.legalName,
+    b.nib ? `NIB ${b.nib}` : null,
+    b.address || null,
+    b.email || null,
+    b.whatsapp ? `WhatsApp ${formatWhatsapp(b.whatsapp)}` : null,
+  ].filter(Boolean);
+  return (
+    <p>
+      {parts.join(" · ")} ·{" "}
+      <Link href="/kontak" className="underline hover:text-putih">
+        Pengaduan konsumen
+      </Link>
+    </p>
   );
 }

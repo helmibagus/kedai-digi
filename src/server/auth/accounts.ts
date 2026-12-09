@@ -3,6 +3,8 @@ import { db } from "@/server/db";
 import { env } from "@/server/env";
 import { hmac } from "@/server/crypto";
 import { sendEmail } from "@/server/email/send";
+import { getBusinessUncached } from "@/server/legal/business";
+import { termsVersion } from "@/server/legal/business-rules";
 import { hashPassword } from "./password";
 import { isStaff } from "./permissions";
 import { hit, RATE_LIMITS } from "./rate-limit";
@@ -14,9 +16,6 @@ import { sendVerificationEmail } from "./verification";
  * Semua fungsi memberi hasil yang sama untuk email terdaftar maupun tidak, agar tidak
  * membocorkan keberadaan akun.
  */
-
-/** Versi Syarat & Ketentuan yang disetujui saat registrasi (PRD 6.10, 20). */
-export const TERMS_VERSION = "2026-12-draft";
 
 const emailKey = (email: string) => hmac(`rl:${email}`, env().HASH_PEPPER);
 
@@ -32,9 +31,11 @@ export async function registerCustomer(input: { name: string; email: string; pas
   const existing = await db.user.findUnique({ where: { email } });
   if (!existing) {
     const passwordHash = await hashPassword(password);
+    // Versi S&K yang disetujui = tanggal berlaku dokumen legal saat ini (PRD 6.10, 20).
+    const version = termsVersion(await getBusinessUncached());
     const user = await db.$transaction(async (tx) => {
       const created = await tx.user.create({
-        data: { email, name, passwordHash, termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION },
+        data: { email, name, passwordHash, termsAcceptedAt: new Date(), termsVersion: version },
         select: { id: true, email: true, name: true },
       });
       await tx.wallet.create({ data: { userId: created.id } });

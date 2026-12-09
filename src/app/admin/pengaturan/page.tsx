@@ -7,10 +7,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requirePermission } from "@/server/auth/session";
 import { env } from "@/server/env";
+import { getBusinessUncached } from "@/server/legal/business";
+import { BUSINESS_FIELD_LABELS, missingBusinessFields } from "@/server/legal/business-rules";
 import { countCustomers, getLaunchSettings } from "@/server/ops/launch";
 import { hypercareDay, HYPERCARE_DAYS } from "@/server/ops/launch-rules";
 import { DEFAULT_MAINTENANCE_MESSAGE, getAlertSettings, getMaintenance } from "@/server/ops/settings";
-import { saveLaunchSettingsAction, saveOpsSettingsAction, testAlertAction } from "./actions";
+import {
+  saveBusinessAction,
+  saveLaunchSettingsAction,
+  saveOpsSettingsAction,
+  testAlertAction,
+} from "./actions";
 
 export const metadata: Metadata = { title: "Pengaturan" };
 
@@ -31,6 +38,11 @@ const MESSAGES: Record<string, { tone: "success" | "warning"; text: string }> = 
     text: "Isian soft launch tidak valid. Kode 6–40 karakter (huruf, angka, tanda hubung), kuota 1–100.000.",
   },
   "launch-perlu-kode": { tone: "warning", text: "Mode undangan butuh kode undangan. Isi kode baru." },
+  "usaha-disimpan": {
+    tone: "success",
+    text: "Identitas usaha disimpan. Halaman legal dan footer ikut diperbarui.",
+  },
+  "usaha-tidak-valid": { tone: "warning", text: "Identitas usaha tidak valid." },
 };
 
 export default function SettingsPage({ searchParams }: PageProps<"/admin/pengaturan">) {
@@ -45,12 +57,15 @@ async function Settings({ searchParams }: Pick<PageProps<"/admin/pengaturan">, "
   await requirePermission("payments.configure");
   const sp = await searchParams;
   const pesan = Array.isArray(sp.pesan) ? sp.pesan[0] : sp.pesan;
-  const [maintenance, alerts, launch, customers] = await Promise.all([
+  const [maintenance, alerts, launch, customers, business] = await Promise.all([
     getMaintenance(),
     getAlertSettings(),
     getLaunchSettings(),
     countCustomers(),
+    getBusinessUncached(),
   ]);
+  const missingBusiness = missingBusinessFields(business);
+  const detail = Array.isArray(sp.detail) ? sp.detail[0] : sp.detail;
   const day = hypercareDay(launch.startedAt, new Date());
   const e = env();
   const telegram = Boolean(e.TELEGRAM_BOT_TOKEN && e.TELEGRAM_ALERT_CHAT_ID);
@@ -61,7 +76,12 @@ async function Settings({ searchParams }: Pick<PageProps<"/admin/pengaturan">, "
         <h1 className="text-h1">Pengaturan operasional</h1>
         <p className="text-body text-muted-foreground">Maintenance mode dan alert untuk admin.</p>
       </div>
-      {pesan && MESSAGES[pesan] ? <Alert variant={MESSAGES[pesan].tone}>{MESSAGES[pesan].text}</Alert> : null}
+      {pesan && MESSAGES[pesan] ? (
+        <Alert variant={MESSAGES[pesan].tone}>
+          {MESSAGES[pesan].text}
+          {detail ? ` ${detail.slice(0, 160)}` : ""}
+        </Alert>
+      ) : null}
       {maintenance.enabled ? (
         <Alert variant="warning">Maintenance mode AKTIF: deposit dan pembelian sedang ditutup.</Alert>
       ) : null}
@@ -118,6 +138,67 @@ async function Settings({ searchParams }: Pick<PageProps<"/admin/pengaturan">, "
         <ReauthFields id="ops" />
         <Button type="submit" className="w-fit">
           Simpan
+        </Button>
+      </form>
+
+      <form
+        action={saveBusinessAction}
+        className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
+      >
+        <div className="flex flex-col gap-1">
+          <h2 className="text-h3">Identitas usaha</h2>
+          <p className="text-body text-muted-foreground">
+            Dipakai di Syarat &amp; Ketentuan, Kebijakan Privasi, Kebijakan Refund, Kontak, Tentang Kami, dan
+            footer. Selama ada yang kosong, halaman legal tampil sebagai draf dan tidak diindeks mesin
+            pencari.
+          </p>
+          {missingBusiness.length ? (
+            <p className="text-caption text-warning">
+              Belum diisi: {missingBusiness.map((k) => BUSINESS_FIELD_LABELS[k]).join(", ")}.
+            </p>
+          ) : (
+            <p className="text-caption text-success">Lengkap. Halaman legal sudah final.</p>
+          )}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(
+            [
+              ["legalName", "Nama badan usaha (sesuai NIB)", "mis. CV Kedai Digital Nusantara", "text"],
+              ["nib", "NIB (13 angka)", "", "text"],
+              ["email", "Email layanan & pengaduan", "halo@kedaidigi.com", "email"],
+              ["whatsapp", "WhatsApp Business", "08… atau 628…", "tel"],
+              ["hours", "Jam layanan", "mis. Setiap hari, 09.00–21.00 WIB", "text"],
+              ["deliveryRetentionDays", "Masa simpan data pesanan (hari)", "mis. 30", "number"],
+              ["effectiveDate", "Tanggal berlaku dokumen legal", "", "date"],
+            ] as const
+          ).map(([name, label, placeholder, type]) => (
+            <div key={name} className="flex flex-col gap-1">
+              <label htmlFor={`biz-${name}`} className="text-caption text-muted-foreground">
+                {label}
+              </label>
+              <Input
+                id={`biz-${name}`}
+                name={name}
+                type={type}
+                placeholder={placeholder}
+                defaultValue={business[name] === null ? "" : String(business[name])}
+              />
+            </div>
+          ))}
+          <div className="flex flex-col gap-1 sm:col-span-2">
+            <label htmlFor="biz-address" className="text-caption text-muted-foreground">
+              Alamat usaha
+            </label>
+            <Input id="biz-address" name="address" defaultValue={business.address} />
+          </div>
+        </div>
+        <p className="text-caption text-muted-foreground">
+          Mengubah tanggal berlaku membuat pendaftar berikutnya menyetujui versi dokumen yang baru. Data
+          pesanan yang lebih tua dari masa simpan dihapus otomatis oleh job harian. Tinjau isi dokumen bersama
+          konsultan hukum sebelum peluncuran publik.
+        </p>
+        <Button type="submit" className="w-fit">
+          Simpan identitas usaha
         </Button>
       </form>
 

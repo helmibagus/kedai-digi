@@ -1,9 +1,17 @@
-import type { Metadata } from "next";
-import { ComingSoonPage } from "@/components/coming-soon-page";
+import { AboutDoc } from "@/components/legal/docs/about";
+import { LegalPage, legalMetadata } from "@/components/legal/legal-page";
 
-// Placeholder sampai konten final tersedia; tidak diindeks agar tidak tampil kosong di mesin pencari.
-export const metadata: Metadata = { title: "Tentang kami", robots: { index: false, follow: true } };
+export function generateMetadata() {
+  return legalMetadata("Tentang kami", "Toko produk digital dengan saldo QRIS dan pengiriman otomatis.");
+}
 
 export default function Page() {
-  return <ComingSoonPage title="Tentang kami" description="Profil Kedai Digi sedang disiapkan." />;
+  return (
+    <LegalPage
+      title="Tentang Kedai Digi"
+      intro="Toko produk digital dengan saldo QRIS dan pengiriman otomatis."
+    >
+      {(b) => <AboutDoc b={b} />}
+    </LegalPage>
+  );
 }
