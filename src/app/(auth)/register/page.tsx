@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AuthCard } from "@/components/auth/auth-card";
+import { AuthShell, EmptyMemberCard } from "@/components/auth/shop-front";
 import { getRegistrationMode } from "@/server/ops/launch";
 import { RegisterForm } from "./register-form";
 
@@ -8,17 +9,17 @@ export const metadata: Metadata = { title: "Daftar" };
 
 export default function RegisterPage() {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-h2">Buat akun Kedai Digi</CardTitle>
-        <CardDescription>Gratis. Cukup email dan password.</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <AuthShell panel={<EmptyMemberCard />}>
+      <AuthCard
+        active="register"
+        title="Buka akun, gratis"
+        description="Cukup nama, email, dan password. Kartu langgananmu langsung aktif."
+      >
         <Suspense fallback={<div className="h-96 animate-pulse rounded-md bg-muted" />}>
           <Form />
         </Suspense>
-      </CardContent>
-    </Card>
+      </AuthCard>
+    </AuthShell>
   );
 }
 

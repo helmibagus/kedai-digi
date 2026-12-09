@@ -359,7 +359,7 @@ async function LevelPriceHint({ productId, sellingPrice }: { productId: string; 
     return (
       <p className="text-caption text-muted-foreground">
         Pembeli langganan dapat diskon sampai {formatPercentBps(top.discountBps)}.{" "}
-        <Link href="/#level" className="font-semibold text-primary hover:underline">
+        <Link href="/level" className="font-semibold text-primary hover:underline">
           Cara naik level
         </Link>
       </p>

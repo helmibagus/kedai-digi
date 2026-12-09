@@ -348,6 +348,21 @@
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--gerigi) 100%;
 }
 
+/* Tenda bergaris warung (kunyit/krem) dengan tepi bawah bergerigi: satu gerigi per belang. */
+.kd-tenda-belang {
+  --belang: 44px;
+  height: 72px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--kd-kunyit) 0 var(--belang),
+    var(--kd-hijau-tua) var(--belang) calc(var(--belang) * 2)
+  );
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--belang) / 2) no-repeat,
+    radial-gradient(circle calc(var(--belang) / 2) at 50% 0, #000 98%, #0000) bottom / var(--belang)
+      calc(var(--belang) / 2) repeat-x;
+}
+
 /* Tepi bawah "tenda" hijau di header akun: gerigi setengah lingkaran yang menggantung. */
 .kd-tenda-tepi {
   height: 10px;

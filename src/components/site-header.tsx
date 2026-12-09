@@ -40,7 +40,7 @@ export function SiteHeader() {
               Terbaru
             </Link>
             <Link
-              href="/#level"
+              href="/level"
               className="hidden rounded-full px-3 py-2 text-label text-putih/90 transition-colors hover:bg-putih/10 hover:text-putih lg:inline-flex"
             >
               Level pembeli

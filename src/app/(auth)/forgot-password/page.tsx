@@ -1,21 +1,19 @@
 import type { Metadata } from "next";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AuthCard } from "@/components/auth/auth-card";
+import { AuthShell, ShopShelves } from "@/components/auth/shop-front";
 import { ForgotPasswordForm } from "./forgot-password-form";
 
 export const metadata: Metadata = { title: "Lupa password" };
 
 export default function ForgotPasswordPage() {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-h2">Lupa password</CardTitle>
-        <CardDescription>
-          Masukkan email akun kamu. Kami kirim link untuk membuat password baru.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <AuthShell panel={<ShopShelves />}>
+      <AuthCard
+        title="Lupa password"
+        description="Masukkan email akunmu. Kami kirim link untuk membuat password baru."
+      >
         <ForgotPasswordForm />
-      </CardContent>
-    </Card>
+      </AuthCard>
+    </AuthShell>
   );
 }

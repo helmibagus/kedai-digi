@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState, useState } from "react";
 import { Field } from "@/components/forms/field";
+import { PasswordField } from "@/components/forms/password-field";
 import { Alert } from "@/components/ui/alert";
 import { Turnstile } from "@/components/forms/turnstile";
 import { Button } from "@/components/ui/button";
@@ -58,10 +59,9 @@ export function LoginForm() {
           onChange={(e) => setEmail(e.target.value)}
           readOnly={state.step === "totp"}
         />
-        <Field
+        <PasswordField
           id="password"
           name="password"
-          type="password"
           label="Password"
           autoComplete="current-password"
           required
@@ -81,8 +81,14 @@ export function LoginForm() {
             required
           />
         ) : null}
+        <Link
+          href="/forgot-password"
+          className="-mt-2 w-fit self-end text-label font-normal text-primary hover:underline"
+        >
+          Lupa password?
+        </Link>
         {state.challenge ? <Turnstile action="login" resetKey={state} /> : null}
-        <Button type="submit" disabled={pending} aria-busy={pending}>
+        <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
           {pending ? "Memproses…" : state.step === "totp" ? "Verifikasi & masuk" : "Masuk"}
         </Button>
       </form>
@@ -102,17 +108,12 @@ export function LoginForm() {
         </form>
       ) : null}
 
-      <div className="flex flex-col gap-2 text-center text-label font-normal">
-        <Link href="/forgot-password" className="text-primary hover:underline">
-          Lupa password?
+      <p className="text-center text-label font-normal text-muted-foreground">
+        Belum punya akun?{" "}
+        <Link href="/register" className="font-semibold text-primary hover:underline">
+          Daftar gratis
         </Link>
-        <p className="text-muted-foreground">
-          Belum punya akun?{" "}
-          <Link href="/register" className="font-semibold text-primary hover:underline">
-            Daftar
-          </Link>
-        </p>
-      </div>
+      </p>
     </div>
   );
 }

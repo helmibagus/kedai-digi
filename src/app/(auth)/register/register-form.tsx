@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { Field } from "@/components/forms/field";
+import { PasswordField } from "@/components/forms/password-field";
 import { TrackEvent } from "@/components/analytics/track-event";
 import { Alert } from "@/components/ui/alert";
 import { Turnstile } from "@/components/forms/turnstile";
@@ -58,20 +59,18 @@ export function RegisterForm({ inviteOnly = false }: { inviteOnly?: boolean }) {
         required
         error={fe.email}
       />
-      <Field
+      <PasswordField
         id="password"
         name="password"
-        type="password"
         label="Password"
         autoComplete="new-password"
         hint="Minimal 10 karakter, kombinasi huruf dan angka."
         required
         error={fe.password}
       />
-      <Field
+      <PasswordField
         id="confirmPassword"
         name="confirmPassword"
-        type="password"
         label="Ulangi password"
         autoComplete="new-password"
         required
@@ -105,8 +104,8 @@ export function RegisterForm({ inviteOnly = false }: { inviteOnly?: boolean }) {
         ) : null}
       </div>
       <Turnstile action="register" resetKey={state} />
-      <Button type="submit" disabled={pending} aria-busy={pending}>
-        {pending ? "Mendaftarkan…" : "Daftar"}
+      <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
+        {pending ? "Mendaftarkan…" : "Daftar gratis"}
       </Button>
       <p className="text-center text-label font-normal text-muted-foreground">
         Sudah punya akun?{" "}
