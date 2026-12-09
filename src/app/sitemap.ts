@@ -8,7 +8,7 @@ import { listPostsForSitemap, listPublishedFaq } from "@/server/content/queries"
  * Hanya halaman yang boleh diindeks. Halaman legal & info masih placeholder (noindex),
  * jadi belum dimasukkan; tambahkan begitu isinya final.
  */
-const STATIC_PATHS = ["", "/produk", "/blog"];
+const STATIC_PATHS = ["", "/produk", "/level", "/blog"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Dibaca saat request agar build tidak bergantung pada database.

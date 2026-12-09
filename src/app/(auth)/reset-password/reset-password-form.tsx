@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
-import { Field } from "@/components/forms/field";
+import { PasswordField } from "@/components/forms/password-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { resetPasswordAction } from "../actions";
@@ -34,20 +34,18 @@ export function ResetPasswordForm() {
         </Alert>
       ) : null}
       <input type="hidden" name="token" value={token} />
-      <Field
+      <PasswordField
         id="password"
         name="password"
-        type="password"
         label="Password baru"
         autoComplete="new-password"
         hint="Minimal 10 karakter, kombinasi huruf dan angka."
         required
         error={state.fieldErrors?.password}
       />
-      <Field
+      <PasswordField
         id="confirmPassword"
         name="confirmPassword"
-        type="password"
         label="Ulangi password baru"
         autoComplete="new-password"
         required

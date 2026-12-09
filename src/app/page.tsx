@@ -12,6 +12,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { getPublicLoyaltyConfig } from "@/server/account/loyalty";
+import { isStaff } from "@/server/auth/permissions";
+import { getCurrentUser } from "@/server/auth/session";
 import { brandFor } from "@/server/catalog/brands";
 import { presentCategory, presentName } from "@/server/catalog/present";
 import { getHomeSections } from "@/server/catalog/queries";
@@ -54,12 +56,9 @@ export default function HomePage() {
                 <Button asChild size="lg" variant="accent" className="w-full sm:w-auto">
                   <Link href="/produk">Lihat semua produk</Link>
                 </Button>
-                <Link
-                  href="/register"
-                  className="text-center text-label text-putih underline-offset-4 hover:underline sm:text-left"
-                >
-                  Belum punya akun? Daftar gratis
-                </Link>
+                <Suspense fallback={<span className="h-5 w-48" aria-hidden="true" />}>
+                  <HeroAccountLink />
+                </Suspense>
               </div>
             </div>
 
@@ -140,6 +139,25 @@ const FAQ = [
     a: "Pesanan yang gagal diproses dikembalikan ke saldo sesuai Kebijakan Refund.",
   },
 ];
+
+/** Tautan kedua di hero: tamu diajak daftar, pembeli yang login diarahkan ke levelnya. */
+async function HeroAccountLink() {
+  await connection();
+  const user = await getCurrentUser().catch(() => null);
+  const cls = "text-center text-label text-putih underline-offset-4 hover:underline sm:text-left";
+  if (!user) {
+    return (
+      <Link href="/register" className={cls}>
+        Belum punya akun? Daftar gratis
+      </Link>
+    );
+  }
+  return (
+    <Link href={isStaff(user.role) ? "/admin" : "/level"} className={cls}>
+      {isStaff(user.role) ? "Ke dashboard admin" : "Lihat level & diskonmu"}
+    </Link>
+  );
+}
 
 /** Kategori dari produk yang paling sering dibeli: jalan pintas di bawah kolom pencarian. */
 async function OftenBought() {
@@ -321,14 +339,8 @@ async function HomeCatalog() {
           </div>
           <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-x-6">
             <Button asChild size="lg" className="w-full sm:w-auto">
-              <Link href="/register">Daftar gratis</Link>
+              <Link href="/level">Lihat level pembeli</Link>
             </Button>
-            <Link
-              href="/dashboard"
-              className="text-center text-label text-primary hover:underline sm:text-left"
-            >
-              Sudah punya akun? Lihat levelmu
-            </Link>
           </div>
         </section>
       ) : null}
