@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { getLogger } from "@/lib/observability/logger";
 import { failUnknownItem, linkSupplierOrder, manualRefund, OrderAdminError } from "@/lib/orders/admin";
 import { DeliveryAccessError, revealDelivery } from "@/lib/orders/delivery";
+import { approveRefundRequest, rejectRefundRequest, requestRefund } from "@/lib/orders/refund-requests";
 import { syncOrderItem } from "@/lib/orders/fulfillment";
 import { RefundError } from "@/lib/wallet/operations";
 
@@ -105,6 +106,58 @@ export async function manualRefundAction(formData: FormData) {
       requestKey: parsed.data!.requestKey,
     });
     back(orderNumber, r.applied ? "refund-ok" : "refund-ganda");
+  } catch (error) {
+    if (error instanceof RefundError) back(orderNumber, error.message);
+    throw error;
+  }
+}
+
+/** SUPPORT (dan staf lain) mengajukan refund; saldo belum berubah sampai disetujui. */
+export async function requestRefundAction(formData: FormData) {
+  const user = await requirePermissionOrThrow("refund.request");
+  const id = uuid.parse(formData.get("itemId"));
+  const orderNumber = await orderNumberOf(id);
+  const parsed = refundSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) back(orderNumber, "Isi nominal dan alasan refund (minimal 5 karakter).");
+  try {
+    const r = await requestRefund({
+      orderItemId: id,
+      amount: parsed.data!.amount,
+      reason: parsed.data!.reason,
+      actorId: user.id,
+      requestKey: parsed.data!.requestKey,
+    });
+    back(orderNumber, r.created ? "refund-diajukan" : "refund-ganda");
+  } catch (error) {
+    if (error instanceof RefundError) back(orderNumber, error.message);
+    throw error;
+  }
+}
+
+/** Setujui pengajuan refund (orang berbeda dari pengaju, re-auth). */
+export async function approveRefundAction(formData: FormData) {
+  const user = await requirePermissionOrThrow("refund.process");
+  const refundId = uuid.parse(formData.get("refundId"));
+  const orderNumber = await orderNumberOf(uuid.parse(formData.get("itemId")));
+  await reauth(user.id, formData, orderNumber);
+  try {
+    await approveRefundRequest(refundId, user.id);
+    back(orderNumber, "refund-ok");
+  } catch (error) {
+    if (error instanceof RefundError) back(orderNumber, error.message);
+    throw error;
+  }
+}
+
+export async function rejectRefundAction(formData: FormData) {
+  const user = await requirePermissionOrThrow("refund.process");
+  const refundId = uuid.parse(formData.get("refundId"));
+  const orderNumber = await orderNumberOf(uuid.parse(formData.get("itemId")));
+  const note = String(formData.get("note") ?? "").trim();
+  if (note.length < 5) back(orderNumber, "Tulis alasan penolakan (minimal 5 karakter).");
+  try {
+    await rejectRefundRequest(refundId, user.id, note);
+    back(orderNumber, "refund-ditolak");
   } catch (error) {
     if (error instanceof RefundError) back(orderNumber, error.message);
     throw error;

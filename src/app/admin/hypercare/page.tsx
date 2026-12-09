@@ -48,6 +48,7 @@ async function Hypercare() {
     unknownOrders,
     reviewDeposits,
     openTickets,
+    pendingRefunds,
     integrationErrors,
     newCustomers,
     orders24,
@@ -76,6 +77,7 @@ async function Hypercare() {
     }),
     db.deposit.count({ where: { reviewFlag: true } }),
     db.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } }),
+    db.refund.count({ where: { status: "PENDING_APPROVAL" } }),
     db.apiLog.groupBy({
       by: ["service"],
       where: { createdAt: { gte: since24 }, OR: [{ statusCode: { gte: 500 } }, { error: { not: null } }] },
@@ -130,6 +132,12 @@ async function Hypercare() {
       value: String(reviewDeposits),
       ok: reviewDeposits === 0,
       href: "/admin/deposits?filter=review",
+    },
+    {
+      label: "Refund menunggu persetujuan",
+      value: String(pendingRefunds),
+      ok: pendingRefunds === 0,
+      href: "/admin/pesanan?filter=refund",
     },
     { label: "Tiket terbuka", value: String(openTickets), ok: openTickets === 0, href: "/admin/tiket" },
     {
