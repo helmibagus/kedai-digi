@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { handlePaymentWebhook } from "@/lib/payment/webhook";
+import { handlePaymentWebhook } from "@/server/payment/webhook";
 
 export const maxDuration = 30;
 

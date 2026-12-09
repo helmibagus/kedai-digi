@@ -7,12 +7,12 @@ import { Pagination } from "@/components/catalog/pagination";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { requirePermission } from "@/lib/auth/session";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import { DEPOSIT_STATUS } from "@/lib/wallet/labels";
-import { DEPOSIT_FILTERS, listAdminDeposits, type DepositFilter } from "@/lib/wallet/queries";
-import { MANUAL_CREDIT_STATUSES } from "@/lib/wallet/operations";
+import { requirePermission } from "@/server/auth/session";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
+import { cn } from "@/shared/utils";
+import { DEPOSIT_STATUS } from "@/server/wallet/labels";
+import { DEPOSIT_FILTERS, listAdminDeposits, type DepositFilter } from "@/server/wallet/queries";
+import { MANUAL_CREDIT_STATUSES } from "@/server/wallet/operations";
 import { creditDepositManuallyAction, markDepositReviewedAction } from "../wallet/actions";
 
 export const metadata: Metadata = { title: "Deposit" };

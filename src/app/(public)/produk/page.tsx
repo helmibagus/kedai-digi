@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { CatalogBrowser } from "@/components/catalog/catalog-browser";
 import { ProductGridSkeleton } from "@/components/catalog/product-card";
 import { Breadcrumbs, Storefront } from "@/components/catalog/storefront";
-import { parseSort } from "@/lib/catalog/queries";
+import { parseSort } from "@/server/catalog/queries";
 
 export async function generateMetadata({ searchParams }: PageProps<"/produk">): Promise<Metadata> {
   const sp = await searchParams;

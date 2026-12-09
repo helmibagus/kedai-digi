@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { brandSvgDataUri } from "@/lib/brand";
+import { brandSvgDataUri } from "@/server/brand";
 
 /**
  * Logo reverse (putih di atas hijau-kedai) sebagai PNG untuk header email.

@@ -4,8 +4,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Pagination } from "@/components/catalog/pagination";
 import { Breadcrumbs, Storefront } from "@/components/catalog/storefront";
-import { formatDateWib } from "@/lib/format";
-import { listPublishedPosts } from "@/lib/content/queries";
+import { formatDateWib } from "@/shared/format";
+import { listPublishedPosts } from "@/server/content/queries";
 
 export const metadata: Metadata = {
   title: "Blog — panduan akun digital & produk digital",

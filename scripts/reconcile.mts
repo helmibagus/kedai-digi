@@ -7,8 +7,8 @@
  * Keluar dengan kode 1 bila ada selisih. Tidak mengubah saldo apa pun (hanya mencatat JobRun).
  */
 import "dotenv/config";
-import { db } from "@/lib/db";
-import { reconcileWallets } from "@/lib/wallet/reconcile";
+import { db } from "@/server/db";
+import { reconcileWallets } from "@/server/wallet/reconcile";
 
 const rp = (n: bigint) => `Rp${n.toLocaleString("id-ID")}`;
 

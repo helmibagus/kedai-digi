@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import { CatalogBrowser } from "@/components/catalog/catalog-browser";
 import { ProductGridSkeleton } from "@/components/catalog/product-card";
 import { Breadcrumbs, Storefront } from "@/components/catalog/storefront";
-import { presentCategory } from "@/lib/catalog/present";
-import { getPublicCategory, parseSort } from "@/lib/catalog/queries";
+import { presentCategory } from "@/server/catalog/present";
+import { getPublicCategory, parseSort } from "@/server/catalog/queries";
 
 export async function generateMetadata({
   params,

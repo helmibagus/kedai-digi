@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import type { ComponentProps } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils";
 
 /** Status tidak pernah hanya ditandai warna: selalu ikon + teks (design system §4). */
 const alertVariants = cva(

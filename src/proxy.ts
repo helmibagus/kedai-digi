@@ -1,11 +1,11 @@
 import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
 import { authConfig } from "@/auth.config";
-import { isRole, isStaff } from "@/lib/auth/permissions";
+import { isRole, isStaff } from "@/server/auth/permissions";
 
 /**
  * Proxy (dulu "middleware"): requestId untuk setiap request + pengalihan cepat
- * berbasis JWT. Ini BUKAN satu-satunya kontrol akses — DAL (src/lib/auth/session.ts)
+ * berbasis JWT. Ini BUKAN satu-satunya kontrol akses — DAL (src/server/auth/session.ts)
  * tetap memeriksa sesi ke database di setiap halaman/aksi.
  */
 const { auth } = NextAuth(authConfig);

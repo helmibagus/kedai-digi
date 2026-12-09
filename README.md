@@ -56,27 +56,27 @@ diaktifkan di `/admin/security` sebelum fitur admin lain bisa dibuka.
 
 ## Struktur
 
+Tiga lapisan dengan batas yang dicek ESLint. Detail, aturan impor, dan peta domain ada di
+[`docs/arsitektur.md`](docs/arsitektur.md).
+
 ```
-prisma/
-  schema.prisma            Model inti (PRD §16): 41 tabel
-  migrations/              Migrasi SQL (init + pengaman database)
+prisma/                    DATABASE
+  schema.prisma            43 model (PRD §16)
+  migrations/              SQL aditif, ditulis tangan; RLS di semua tabel
 src/
+  app/                     FRONTEND: halaman, layout, Server Action tipis, route handler (webhook, cron, health)
+  components/              FRONTEND: UI (shadcn/ui), logo, form
+  server/                  BACKEND: logika bisnis per domain, satu-satunya akses database (db.ts)
+    auth/ catalog/ wallet/ payment/ orders/ supplier/ support/ content/ admin/ ops/ ...
+  shared/                  Kode murni yang aman di browser & server (format Rupiah/WIB, cn, aturan tiket)
   auth.ts, auth.config.ts  Auth.js: login, sesi DB, lockout, 2FA
   proxy.ts                 requestId + pengalihan cepat (bukan satu-satunya kontrol akses)
-  app/                     Halaman: beranda, auth, /dashboard, /admin, status 404/403/500
-  components/              UI (shadcn/ui), logo brand, form
-  lib/
-    auth/                  permission matrix, password, TOTP, token, rate limit, DAL sesi
-    crypto/                AES-256-GCM dengan versi kunci, HMAC
-    email/                 pengiriman + EmailLog, template React Email
-    observability/         logger, redaksi, opsi Sentry
-    api.ts, format.ts      konvensi API (PRD §22), format Rupiah & WIB
 public/brand/              Logo resmi dari design system Kedai Digi
 ```
 
 ## Keamanan yang sudah diterapkan
 
-- **Permission matrix** (PRD §6.4) di `src/lib/auth/permissions.ts`, diperiksa di server lewat DAL
+- **Permission matrix** (PRD §6.4) di `src/server/auth/permissions.ts`, diperiksa di server lewat DAL
   (`requireStaff`, `requirePermission`). Maker-checker: pengaju tidak bisa menyetujui pengajuannya sendiri.
 - **2FA TOTP** wajib untuk ADMIN & SUPER_ADMIN, opsional untuk pelanggan. Secret terenkripsi AES-256-GCM,
   kode anti-replay, 10 kode pemulihan sekali pakai (disimpan sebagai HMAC).
@@ -99,7 +99,7 @@ public/brand/              Logo resmi dari design system Kedai Digi
 
 ## Pembayaran (QRIS)
 
-Gateway: **QRISGate** (`src/lib/payment/qrisgate.ts`) lewat antarmuka `PaymentAdapter`, sehingga bisa
+Gateway: **QRISGate** (`src/server/payment/qrisgate.ts`) lewat antarmuka `PaymentAdapter`, sehingga bisa
 diganti/ditambah gateway lain tanpa mengubah alur deposit.
 
 - Aktif bila `QRISGATE_API_KEY` + `QRISGATE_WEBHOOK_SECRET` terpasang **dan** "Aktifkan deposit QRIS" dicentang

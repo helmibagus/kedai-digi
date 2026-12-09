@@ -10,7 +10,7 @@ import "dotenv/config";
 import { createHmac, randomBytes } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { pgPoolConfig, runtimeDatabaseUrl } from "../src/lib/database-url";
+import { pgPoolConfig, runtimeDatabaseUrl } from "../src/server/database-url";
 
 function arg(name: string): string | undefined {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));

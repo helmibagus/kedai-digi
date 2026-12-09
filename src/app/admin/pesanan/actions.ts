@@ -3,26 +3,23 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { verifyReauthentication } from "@/lib/auth/reauth";
-import { requirePermissionOrThrow } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { getLogger } from "@/lib/observability/logger";
-import { failUnknownItem, linkSupplierOrder, manualRefund, OrderAdminError } from "@/lib/orders/admin";
-import { DeliveryAccessError, revealDelivery } from "@/lib/orders/delivery";
-import { approveRefundRequest, rejectRefundRequest, requestRefund } from "@/lib/orders/refund-requests";
-import { syncOrderItem } from "@/lib/orders/fulfillment";
-import { RefundError } from "@/lib/wallet/operations";
+import { verifyReauthentication } from "@/server/auth/reauth";
+import { requirePermissionOrThrow } from "@/server/auth/session";
+import { getLogger } from "@/server/observability/logger";
+import { failUnknownItem, linkSupplierOrder, manualRefund, OrderAdminError } from "@/server/orders/admin";
+import { DeliveryAccessError, revealDelivery } from "@/server/orders/delivery";
+import { orderNumberOfItem } from "@/server/orders/queries";
+import { approveRefundRequest, rejectRefundRequest, requestRefund } from "@/server/orders/refund-requests";
+import { syncOrderItem } from "@/server/orders/fulfillment";
+import { RefundError } from "@/server/wallet/operations";
 
 const log = getLogger({ module: "admin-orders" });
 const uuid = z.string().uuid();
 
 async function orderNumberOf(itemId: string): Promise<string> {
-  const item = await db.orderItem.findUnique({
-    where: { id: itemId },
-    select: { order: { select: { orderNumber: true } } },
-  });
-  if (!item) redirect("/admin/pesanan");
-  return item.order.orderNumber;
+  const orderNumber = await orderNumberOfItem(itemId);
+  if (!orderNumber) redirect("/admin/pesanan");
+  return orderNumber;
 }
 
 const back = (orderNumber: string, pesan: string): never =>

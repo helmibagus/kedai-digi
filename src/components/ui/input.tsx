@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils";
 
 /** Input putih, border tinta-redup (kontras ≥ 3:1), radius 10px. */
 export function Input({ className, type, ...props }: ComponentProps<"input">) {

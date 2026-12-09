@@ -6,11 +6,11 @@ import { PageSkeleton } from "@/components/account/app-shell";
 import { MessageField } from "@/components/support/message-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { requireUser } from "@/lib/auth/session";
-import { formatDateTimeWib } from "@/lib/format";
-import { TICKET_CATEGORY_LABEL, TICKET_STATUS_LABEL } from "@/lib/support/rules";
-import { getCustomerTicket, TICKET_NUMBER_RE } from "@/lib/support/tickets";
-import { cn } from "@/lib/utils";
+import { requireUser } from "@/server/auth/session";
+import { formatDateTimeWib } from "@/shared/format";
+import { TICKET_CATEGORY_LABEL, TICKET_STATUS_LABEL } from "@/shared/support/rules";
+import { getCustomerTicket, TICKET_NUMBER_RE } from "@/server/support/tickets";
+import { cn } from "@/shared/utils";
 import { closeTicketAction, replyTicketAction } from "../actions";
 
 export const metadata: Metadata = { title: "Tiket", robots: { index: false } };

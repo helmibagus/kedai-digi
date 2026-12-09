@@ -3,11 +3,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Pagination } from "@/components/catalog/pagination";
-import { requireUser } from "@/lib/auth/session";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import { DEPOSIT_STATUS } from "@/lib/wallet/labels";
-import { listUserDeposits } from "@/lib/wallet/queries";
+import { requireUser } from "@/server/auth/session";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
+import { cn } from "@/shared/utils";
+import { DEPOSIT_STATUS } from "@/server/wallet/labels";
+import { listUserDeposits } from "@/server/wallet/queries";
 
 export const metadata: Metadata = { title: "Riwayat deposit" };
 

@@ -4,12 +4,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 const url = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!url)("deposit QRIS + webhook (database)", () => {
-  type Db = typeof import("@/lib/db").db;
+  type Db = typeof import("@/server/db").db;
   let db: Db;
-  let deposits: typeof import("@/lib/payment/deposits");
-  let webhook: typeof import("@/lib/payment/webhook");
-  let mock: typeof import("@/lib/payment/mock");
-  let ops: typeof import("@/lib/wallet/operations");
+  let deposits: typeof import("@/server/payment/deposits");
+  let webhook: typeof import("@/server/payment/webhook");
+  let mock: typeof import("@/server/payment/mock");
+  let ops: typeof import("@/server/wallet/operations");
 
   beforeAll(async () => {
     Object.assign(process.env, {
@@ -19,11 +19,11 @@ describe.skipIf(!url)("deposit QRIS + webhook (database)", () => {
       HASH_PEPPER: randomBytes(32).toString("base64"),
       APP_ENV: "development",
     });
-    ({ db } = await import("@/lib/db"));
-    deposits = await import("@/lib/payment/deposits");
-    webhook = await import("@/lib/payment/webhook");
-    mock = await import("@/lib/payment/mock");
-    ops = await import("@/lib/wallet/operations");
+    ({ db } = await import("@/server/db"));
+    deposits = await import("@/server/payment/deposits");
+    webhook = await import("@/server/payment/webhook");
+    mock = await import("@/server/payment/mock");
+    ops = await import("@/server/wallet/operations");
     const value = {
       qrisEnabled: true,
       minDeposit: "10000",

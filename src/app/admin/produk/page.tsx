@@ -9,22 +9,22 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { can } from "@/lib/auth/permissions";
-import { requirePermission } from "@/lib/auth/session";
+import { can } from "@/server/auth/permissions";
+import { requirePermission } from "@/server/auth/session";
 import {
   adminProductCounts,
   lastSyncRun,
   listAdminProducts,
   parseAdminFilter,
   type AdminFilter,
-} from "@/lib/catalog/admin-queries";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
+} from "@/server/catalog/admin-queries";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
 import { LocalizeAllButton } from "@/components/admin/localize-all-button";
-import { countPendingLocalization } from "@/lib/catalog/localize";
-import { presentName } from "@/lib/catalog/present";
-import { getSupplierAdapter } from "@/lib/supplier/registry";
-import { SupplierError, type SupplierAdapter } from "@/lib/supplier/types";
-import { cn } from "@/lib/utils";
+import { countPendingLocalization } from "@/server/catalog/localize";
+import { presentName } from "@/server/catalog/present";
+import { getSupplierAdapter } from "@/server/supplier/registry";
+import { SupplierError, type SupplierAdapter } from "@/server/supplier/types";
+import { cn } from "@/shared/utils";
 import { curateProductsAction, reviewPriceAction, syncNowAction } from "./actions";
 
 export const metadata: Metadata = { title: "Kurasi produk" };

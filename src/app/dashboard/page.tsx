@@ -1,4 +1,5 @@
 import { ShieldCheck, Wallet } from "lucide-react";
+import { getWalletBalance } from "@/server/wallet/queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -6,9 +7,8 @@ import { PageSkeleton } from "@/components/account/app-shell";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { db } from "@/lib/db";
-import { formatRupiah } from "@/lib/format";
-import { requireUser } from "@/lib/auth/session";
+import { formatRupiah } from "@/shared/format";
+import { requireUser } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -22,7 +22,7 @@ export default function DashboardPage() {
 
 async function DashboardContent() {
   const user = await requireUser("/dashboard");
-  const wallet = await db.wallet.findUnique({ where: { userId: user.id }, select: { balance: true } });
+  const wallet = await getWalletBalance(user.id);
 
   return (
     <div className="flex flex-col gap-6">

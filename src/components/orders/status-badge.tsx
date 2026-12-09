@@ -1,6 +1,6 @@
 import type { OrderStatus } from "@/generated/prisma/enums";
-import { ORDER_STATUS_LABEL } from "@/lib/orders/rules";
-import { cn } from "@/lib/utils";
+import { ORDER_STATUS_LABEL } from "@/server/orders/rules";
+import { cn } from "@/shared/utils";
 
 export function OrderStatusBadge({ status, className }: { status: OrderStatus; className?: string }) {
   const s = ORDER_STATUS_LABEL[status];

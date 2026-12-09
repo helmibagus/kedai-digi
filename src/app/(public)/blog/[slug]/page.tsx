@@ -5,11 +5,11 @@ import { Suspense } from "react";
 import { ProductLogo } from "@/components/catalog/product-logo";
 import { Breadcrumbs, Storefront } from "@/components/catalog/storefront";
 import { JsonLd } from "@/components/seo/json-ld";
-import { presentCategory, presentName } from "@/lib/catalog/present";
-import { internalLinks, markdownExcerpt, renderMarkdown } from "@/lib/content/markdown";
-import { getLinkedCatalog, getPublishedPost } from "@/lib/content/queries";
-import { formatDateWib, formatRupiah } from "@/lib/format";
-import { articleLd } from "@/lib/seo/json-ld";
+import { presentCategory, presentName } from "@/server/catalog/present";
+import { internalLinks, markdownExcerpt, renderMarkdown } from "@/server/content/markdown";
+import { getLinkedCatalog, getPublishedPost } from "@/server/content/queries";
+import { formatDateWib, formatRupiah } from "@/shared/format";
+import { articleLd } from "@/server/seo/json-ld";
 
 export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): Promise<Metadata> {
   const { slug } = await params;

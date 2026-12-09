@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils";
 
 /** Paginasi berbasis link (SEO-friendly, tanpa JavaScript). */
 export function Pagination({

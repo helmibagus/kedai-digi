@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
-import { sharedSentryOptions } from "@/lib/observability/sentry-options";
+import { sharedSentryOptions } from "@/server/observability/sentry-options";
 
 Sentry.init({
   ...sharedSentryOptions(process.env.NEXT_PUBLIC_SENTRY_DSN),

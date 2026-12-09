@@ -1,16 +1,15 @@
 "use server";
 
+import { saveSiteSettings } from "@/server/ops/site-settings";
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { writeAuditLog } from "@/lib/audit";
-import { verifyReauthentication } from "@/lib/auth/reauth";
-import { requirePermissionOrThrow } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { sendAdminAlert } from "@/lib/ops/alerts";
-import { getLaunchSettings, hashInviteCode, LAUNCH_KEY, LAUNCH_TAG } from "@/lib/ops/launch";
-import { inviteCodeSchema, LAUNCH_MODES, type LaunchSettings } from "@/lib/ops/launch-rules";
-import { ALERTS_KEY, getAlertSettings, getMaintenance, MAINTENANCE_KEY } from "@/lib/ops/settings";
+import { verifyReauthentication } from "@/server/auth/reauth";
+import { requirePermissionOrThrow } from "@/server/auth/session";
+import { sendAdminAlert } from "@/server/ops/alerts";
+import { getLaunchSettings, hashInviteCode, LAUNCH_KEY, LAUNCH_TAG } from "@/server/ops/launch";
+import { inviteCodeSchema, LAUNCH_MODES, type LaunchSettings } from "@/server/ops/launch-rules";
+import { ALERTS_KEY, getAlertSettings, getMaintenance, MAINTENANCE_KEY } from "@/server/ops/settings";
 
 const back = (pesan: string): never => redirect(`/admin/pengaturan?pesan=${pesan}`);
 
@@ -39,26 +38,18 @@ export async function saveOpsSettingsAction(formData: FormData) {
   };
   const alerts = { supplierBalanceMin: parsed.data!.supplierBalanceMin };
   const [beforeM, beforeA] = await Promise.all([getMaintenance(), getAlertSettings()]);
-  await db.$transaction(async (tx) => {
-    await tx.siteSetting.upsert({
-      where: { key: MAINTENANCE_KEY },
-      create: { key: MAINTENANCE_KEY, value: maintenance, updatedById: user.id },
-      update: { value: maintenance, updatedById: user.id },
-    });
-    await tx.siteSetting.upsert({
-      where: { key: ALERTS_KEY },
-      create: { key: ALERTS_KEY, value: alerts, updatedById: user.id },
-      update: { value: alerts, updatedById: user.id },
-    });
-    await writeAuditLog({
-      tx,
-      actorId: user.id,
+  await saveSiteSettings({
+    actorId: user.id,
+    settings: [
+      { key: MAINTENANCE_KEY, value: maintenance },
+      { key: ALERTS_KEY, value: alerts },
+    ],
+    audit: {
       action: "ops.settings.update",
-      entityType: "SiteSetting",
       entityId: MAINTENANCE_KEY,
       before: { maintenance: beforeM.enabled, supplierBalanceMin: beforeA.supplierBalanceMin },
       after: { maintenance: maintenance.enabled, supplierBalanceMin: alerts.supplierBalanceMin },
-    });
+    },
   });
   back("disimpan");
 }
@@ -113,17 +104,11 @@ export async function saveLaunchSettingsAction(formData: FormData) {
     maxCustomers,
     startedAt: startHypercare ? new Date().toISOString() : before.startedAt,
   };
-  await db.$transaction(async (tx) => {
-    await tx.siteSetting.upsert({
-      where: { key: LAUNCH_KEY },
-      create: { key: LAUNCH_KEY, value: next, updatedById: user.id },
-      update: { value: next, updatedById: user.id },
-    });
-    await writeAuditLog({
-      tx,
-      actorId: user.id,
+  await saveSiteSettings({
+    actorId: user.id,
+    settings: [{ key: LAUNCH_KEY, value: next }],
+    audit: {
       action: "ops.launch.update",
-      entityType: "SiteSetting",
       entityId: LAUNCH_KEY,
       before: { mode: before.mode, maxCustomers: before.maxCustomers, startedAt: before.startedAt },
       after: {
@@ -132,7 +117,7 @@ export async function saveLaunchSettingsAction(formData: FormData) {
         startedAt: next.startedAt,
         inviteCodeChanged: Boolean(inviteCode),
       },
-    });
+    },
   });
   updateTag(LAUNCH_TAG);
   back("launch-disimpan");

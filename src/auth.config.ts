@@ -1,6 +1,6 @@
 import type { NextAuthConfig } from "next-auth";
 import type {} from "next-auth/jwt";
-import { isRole, type Role } from "@/lib/auth/permissions";
+import { isRole, type Role } from "@/server/auth/permissions";
 
 /**
  * Konfigurasi Auth.js yang ringan (tanpa database) untuk proxy.ts.

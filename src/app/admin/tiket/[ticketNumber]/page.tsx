@@ -8,16 +8,16 @@ import { OrderStatusBadge } from "@/components/orders/status-badge";
 import { StaffReply } from "@/components/support/staff-reply";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { requirePermission } from "@/lib/auth/session";
-import { formatDateTimeWib } from "@/lib/format";
+import { requirePermission } from "@/server/auth/session";
+import { formatDateTimeWib } from "@/shared/format";
 import {
   CANNED_RESPONSES,
   TICKET_CATEGORY_LABEL,
   TICKET_PRIORITY_LABEL,
   TICKET_STATUS_STAFF,
-} from "@/lib/support/rules";
-import { getStaffTicket, listTicketHandlers, TICKET_NUMBER_RE } from "@/lib/support/tickets";
-import { cn } from "@/lib/utils";
+} from "@/shared/support/rules";
+import { getStaffTicket, listTicketHandlers, TICKET_NUMBER_RE } from "@/server/support/tickets";
+import { cn } from "@/shared/utils";
 import { staffReplyAction, updateTicketAction } from "../actions";
 
 export const metadata: Metadata = { title: "Detail tiket" };

@@ -3,17 +3,16 @@
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { signOut } from "@/auth";
-import { writeAuditLog } from "@/lib/audit";
-import { db } from "@/lib/db";
-import { isStaff, requiresTwoFactor } from "@/lib/auth/permissions";
-import { hit, RATE_LIMITS } from "@/lib/auth/rate-limit";
-import { verifyReauthentication } from "@/lib/auth/reauth";
-import { requireUser } from "@/lib/auth/session";
+import { writeAuditLog } from "@/server/audit";
+import { isStaff, requiresTwoFactor } from "@/server/auth/permissions";
+import { hit, RATE_LIMITS } from "@/server/auth/rate-limit";
+import { verifyReauthentication } from "@/server/auth/reauth";
+import { requireUser, revokeAllSessions } from "@/server/auth/session";
 import {
   beginTwoFactorEnrollment,
   confirmTwoFactorEnrollment,
   disableTwoFactor,
-} from "@/lib/auth/two-factor";
+} from "@/server/auth/two-factor";
 
 export type TwoFactorSetupState =
   | { step: "idle"; error?: string }
@@ -96,11 +95,7 @@ export async function disableTwoFactorAction(
 /** Keluar dari semua perangkat (termasuk perangkat ini). */
 export async function logoutAllDevicesAction() {
   const user = await requireUser();
-  const now = new Date();
-  await db.$transaction([
-    db.user.update({ where: { id: user.id }, data: { sessionVersion: { increment: 1 } } }),
-    db.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: now } }),
-  ]);
+  await revokeAllSessions(user.id);
   if (isStaff(user.role)) {
     await writeAuditLog({
       actorId: user.id,

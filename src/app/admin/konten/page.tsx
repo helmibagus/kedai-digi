@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
+import { getContentOverview } from "@/server/content/admin";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Pill } from "@/components/admin/pill";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { requirePermission } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { formatDateTimeWib } from "@/lib/format";
+import { requirePermission } from "@/server/auth/session";
+import { formatDateTimeWib } from "@/shared/format";
 
 export const metadata: Metadata = { title: "Konten" };
 
@@ -25,16 +25,10 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/konten">, "searc
   await requirePermission("content.manage");
   const sp = await searchParams;
   const pesan = Array.isArray(sp.pesan) ? sp.pesan[0] : sp.pesan;
-  const [posts, faqCount] = await Promise.all([
-    db.blogPost.findMany({
-      orderBy: { updatedAt: "desc" },
-      take: 200,
-      select: { id: true, title: true, slug: true, status: true, publishedAt: true, updatedAt: true },
-    }),
-    db.faqItem.groupBy({ by: ["status"], _count: true }),
-  ]);
-  const published = faqCount.find((c) => c.status === "PUBLISHED")?._count ?? 0;
-  const drafts = faqCount.filter((c) => c.status !== "PUBLISHED").reduce((a, c) => a + c._count, 0);
+  const {
+    posts,
+    faq: { published, drafts },
+  } = await getContentOverview();
 
   return (
     <div className="flex flex-col gap-6">

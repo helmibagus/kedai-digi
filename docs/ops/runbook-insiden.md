@@ -67,7 +67,7 @@ Tanda: laporan pelanggan, `DeliveryAccessLog` tidak wajar, login admin mencuriga
 3. Bila kunci enkripsi diduga bocor: tambahkan versi kunci baru di `ENCRYPTION_KEYS` lalu deploy.
    Data baru memakai kunci baru; data lama tetap memakai kunci lama sampai dienkripsi ulang.
    Skrip enkripsi ulang massal belum ada (fungsi `reencrypt` sudah tersedia di
-   `src/lib/crypto/encryption.ts`), jadi minta pengembang membuatnya sebelum kunci lama dihapus.
+   `src/server/crypto/encryption.ts`), jadi minta pengembang membuatnya sebelum kunci lama dihapus.
 4. Periksa `AuditLog` dan `DeliveryAccessLog` untuk menentukan data dan pelanggan yang terdampak.
 5. UU PDP: pemberitahuan tertulis ke pelanggan terdampak dan lembaga terkait paling lambat
    **3 × 24 jam**. Libatkan konsultan hukum (lihat `docs/qa/kepatuhan.md`).

@@ -1,6 +1,6 @@
-import { getPublishedPost } from "@/lib/content/queries";
-import { formatDateWib } from "@/lib/format";
-import { OG_SIZE, renderOg } from "@/lib/seo/og";
+import { getPublishedPost } from "@/server/content/queries";
+import { formatDateWib } from "@/shared/format";
+import { OG_SIZE, renderOg } from "@/server/seo/og";
 
 export const alt = "Artikel blog Kedai Digi";
 export const size = OG_SIZE;

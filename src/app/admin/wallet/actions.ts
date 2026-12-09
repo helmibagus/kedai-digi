@@ -2,23 +2,24 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { writeAuditLog } from "@/lib/audit";
-import { canDecideApproval } from "@/lib/auth/permissions";
-import { verifyReauthentication } from "@/lib/auth/reauth";
-import { requirePermissionOrThrow } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { getLogger } from "@/lib/observability/logger";
+import { writeAuditLog } from "@/server/audit";
+import { canDecideApproval } from "@/server/auth/permissions";
+import { verifyReauthentication } from "@/server/auth/reauth";
+import { requirePermissionOrThrow } from "@/server/auth/session";
+import { getLogger } from "@/server/observability/logger";
 import {
   AdjustmentError,
   approveAdjustment,
   cancelAdjustment,
+  adjustmentRequester,
   creditDepositManually,
+  markDepositReviewed,
   ManualCreditError,
   rejectAdjustment,
   requestAdjustment,
   setWalletFrozen,
-} from "@/lib/wallet/operations";
-import { reconcileWallets } from "@/lib/wallet/reconcile";
+} from "@/server/wallet/operations";
+import { reconcileWallets } from "@/server/wallet/reconcile";
 
 const log = getLogger({ module: "admin-wallet" });
 const uuid = z.string().uuid();
@@ -79,15 +80,12 @@ export async function decideAdjustmentAction(formData: FormData) {
   const email = emailOf(formData);
   const id = uuid.safeParse(formData.get("id"));
   if (!id.success) back("gagal", email);
-  const adj = await db.walletAdjustment.findUnique({
-    where: { id: id.data },
-    select: { requestedById: true },
-  });
-  if (!adj) back("gagal", email);
+  const requesterId = await adjustmentRequester(id.data);
+  if (!requesterId) back("gagal", email);
   const allowed = canDecideApproval({
     deciderId: user.id,
     deciderRole: user.role,
-    requesterId: adj.requestedById,
+    requesterId: requesterId!,
     approvalPermission: "wallet.adjust.approve",
   });
   if (!allowed.ok) back(allowed.reason === "SELF_APPROVAL" ? "adj-diri-sendiri" : "gagal", email);
@@ -172,20 +170,7 @@ export async function markDepositReviewedAction(formData: FormData) {
   const user = await requirePermissionOrThrow("deposits.review");
   const parsed = reviewSchema.safeParse({ id: formData.get("id"), note: formData.get("note") });
   if (!parsed.success) redirect("/admin/deposits?pesan=catatan");
-  await db.$transaction(async (tx) => {
-    const d = await tx.deposit.findUnique({ where: { id: parsed.data.id }, select: { reviewNote: true } });
-    if (!d) return;
-    const note = `${d.reviewNote ? `${d.reviewNote} | ` : ""}Ditinjau: ${parsed.data.note}`.slice(0, 1000);
-    await tx.deposit.update({ where: { id: parsed.data.id }, data: { reviewFlag: false, reviewNote: note } });
-    await writeAuditLog({
-      tx,
-      actorId: user.id,
-      action: "deposit.review",
-      entityType: "Deposit",
-      entityId: parsed.data.id,
-      reason: parsed.data.note,
-    });
-  });
+  await markDepositReviewed(parsed.data.id, user.id, parsed.data.note);
   redirect("/admin/deposits?pesan=ditinjau");
 }
 

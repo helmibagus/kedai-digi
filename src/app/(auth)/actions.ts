@@ -5,32 +5,27 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { signIn, signOut, type LoginErrorCode } from "@/auth";
-import { db } from "@/lib/db";
-import { env } from "@/lib/env";
-import { hmac } from "@/lib/crypto";
-import { sendEmail } from "@/lib/email/send";
-import { hashPassword, passwordSchema } from "@/lib/auth/password";
-import { isStaff } from "@/lib/auth/permissions";
-import { hit, RATE_LIMITS } from "@/lib/auth/rate-limit";
-import { consumeAuthToken, issueAuthToken } from "@/lib/auth/tokens";
-import { sendVerificationEmail } from "@/lib/auth/verification";
-import { emailSchema, isDisposableEmail, safeCallbackPath } from "@/lib/auth/validation";
-import { getLogger } from "@/lib/observability/logger";
-import { checkRegistration } from "@/lib/ops/launch";
-import { GATE_MESSAGES } from "@/lib/ops/launch-rules";
-import { loginNeedsChallenge, TURNSTILE_FIELD, verifyTurnstile } from "@/lib/security/turnstile";
+import {
+  homePathFor,
+  registerCustomer,
+  requestPasswordReset,
+  resendVerification,
+  resetPassword,
+} from "@/server/auth/accounts";
+import { passwordSchema } from "@/server/auth/password";
+import { hit, RATE_LIMITS } from "@/server/auth/rate-limit";
+import { emailSchema, isDisposableEmail, safeCallbackPath } from "@/server/auth/validation";
+import { getLogger } from "@/server/observability/logger";
+import { checkRegistration } from "@/server/ops/launch";
+import { GATE_MESSAGES } from "@/server/ops/launch-rules";
+import { loginNeedsChallenge, TURNSTILE_FIELD, verifyTurnstile } from "@/server/security/turnstile";
 
 const log = getLogger({ module: "auth-actions" });
-
-/** Versi Syarat & Ketentuan yang disetujui saat registrasi (PRD 6.10, 20). */
-const TERMS_VERSION = "2026-12-draft";
 
 async function clientIp(): Promise<string> {
   const h = await headers();
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
 }
-
-const emailKey = (email: string) => hmac(`rl:${email}`, env().HASH_PEPPER);
 
 // ─── Login ─────────────────────────────────────────────────────
 
@@ -73,9 +68,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     throw error;
   }
 
-  const user = await db.user.findUnique({ where: { email }, select: { role: true } });
-  const home = user && isStaff(user.role) ? "/admin" : "/dashboard";
-  redirect(callbackUrl ?? home);
+  redirect(callbackUrl ?? (await homePathFor(email)));
 }
 
 export async function logoutAction() {
@@ -141,25 +134,7 @@ export async function registerAction(_prev: RegisterState, formData: FormData): 
   }
 
   const { name, email, password } = parsed.data;
-  const existing = await db.user.findUnique({ where: { email } });
-
-  if (!existing) {
-    const passwordHash = await hashPassword(password);
-    const user = await db.$transaction(async (tx) => {
-      const created = await tx.user.create({
-        data: { email, name, passwordHash, termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION },
-        select: { id: true, email: true, name: true },
-      });
-      await tx.wallet.create({ data: { userId: created.id } });
-      return created;
-    });
-    await sendVerificationEmail(user);
-  } else if (!existing.emailVerifiedAt) {
-    // Email terdaftar tapi belum diverifikasi: kirim ulang link (dibatasi).
-    if ((await hit(`verify:${emailKey(email)}`, RATE_LIMITS.resendVerificationPerEmail)).ok) {
-      await sendVerificationEmail(existing);
-    }
-  }
+  await registerCustomer({ name, email, password });
   // Respons sama untuk email baru maupun terdaftar, agar tidak membocorkan keberadaan akun.
   return { ok: true, email };
 }
@@ -169,13 +144,7 @@ export async function resendVerificationAction(
   formData: FormData,
 ): Promise<{ sent?: boolean }> {
   const parsed = emailSchema.safeParse(formData.get("email"));
-  if (parsed.success) {
-    const email = parsed.data;
-    if ((await hit(`verify:${emailKey(email)}`, RATE_LIMITS.resendVerificationPerEmail)).ok) {
-      const user = await db.user.findUnique({ where: { email } });
-      if (user && !user.emailVerifiedAt && user.status === "ACTIVE") await sendVerificationEmail(user);
-    }
-  }
+  if (parsed.success) await resendVerification(parsed.data);
   return { sent: true };
 }
 
@@ -192,17 +161,7 @@ export async function forgotPasswordAction(
     return { error: "Verifikasi keamanan belum lolos. Selesaikan verifikasi, lalu kirim lagi." };
   }
 
-  if ((await hit(`forgot:${emailKey(email)}`, RATE_LIMITS.forgotPasswordPerEmail)).ok) {
-    const user = await db.user.findUnique({ where: { email } });
-    if (user && user.status === "ACTIVE" && user.passwordHash) {
-      const token = await issueAuthToken({ userId: user.id, type: "PASSWORD_RESET" });
-      await sendEmail({
-        to: user.email,
-        template: "reset-password",
-        props: { name: user.name, url: `${env().APP_URL}/reset-password?token=${token}` },
-      });
-    }
-  }
+  await requestPasswordReset(email);
   return { sent: true };
 }
 
@@ -231,24 +190,7 @@ export async function resetPasswordAction(_prev: ResetState, formData: FormData)
     return { error: "Link reset tidak valid. Minta link baru dari halaman Lupa password." };
   }
 
-  const claimed = await consumeAuthToken(parsed.data.token, "PASSWORD_RESET");
-  if (!claimed) {
-    return { error: "Link reset sudah kedaluwarsa atau sudah dipakai. Minta link baru." };
-  }
-
-  const passwordHash = await hashPassword(parsed.data.password);
-  const now = new Date();
-  const user = await db.$transaction(async (tx) => {
-    const updated = await tx.user.update({
-      where: { id: claimed.userId },
-      // sessionVersion naik → semua sesi lama otomatis tidak valid.
-      data: { passwordHash, sessionVersion: { increment: 1 }, lockedUntil: null, failedLoginCount: 0 },
-      select: { id: true, email: true, name: true },
-    });
-    await tx.session.updateMany({ where: { userId: updated.id, revokedAt: null }, data: { revokedAt: now } });
-    return updated;
-  });
-
-  await sendEmail({ to: user.email, template: "password-changed", props: { name: user.name, time: now } });
+  const r = await resetPassword(parsed.data.token, parsed.data.password);
+  if (!r.ok) return { error: "Link reset sudah kedaluwarsa atau sudah dipakai. Minta link baru." };
   redirect("/login?reset=1");
 }

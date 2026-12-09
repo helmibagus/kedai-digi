@@ -10,9 +10,9 @@ import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-import { presentCategory } from "@/lib/catalog/present";
-import { getHomeSections } from "@/lib/catalog/queries";
-import { organizationLd, websiteLd } from "@/lib/seo/json-ld";
+import { presentCategory } from "@/server/catalog/present";
+import { getHomeSections } from "@/server/catalog/queries";
+import { organizationLd, websiteLd } from "@/server/seo/json-ld";
 
 /**
  * Homepage (PRD 6.1): hero + pencarian, kategori unggulan, produk populer & terbaru,

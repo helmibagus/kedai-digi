@@ -5,13 +5,20 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { depositsByDay, salesByDay, sumSales, ticketStats, topProducts, wibRange } from "@/lib/admin/metrics";
-import { daysIn, PERIOD_PRESETS, resolvePeriod } from "@/lib/admin/periods";
-import { requirePermission } from "@/lib/auth/session";
-import { presentName } from "@/lib/catalog/present";
-import { formatRupiah } from "@/lib/format";
-import { TICKET_CATEGORY_LABEL } from "@/lib/support/rules";
-import { cn } from "@/lib/utils";
+import {
+  depositsByDay,
+  salesByDay,
+  sumSales,
+  ticketStats,
+  topProducts,
+  wibRange,
+} from "@/server/admin/metrics";
+import { daysIn, PERIOD_PRESETS, resolvePeriod } from "@/server/admin/periods";
+import { requirePermission } from "@/server/auth/session";
+import { presentName } from "@/server/catalog/present";
+import { formatRupiah } from "@/shared/format";
+import { TICKET_CATEGORY_LABEL } from "@/shared/support/rules";
+import { cn } from "@/shared/utils";
 
 export const metadata: Metadata = { title: "Laporan" };
 

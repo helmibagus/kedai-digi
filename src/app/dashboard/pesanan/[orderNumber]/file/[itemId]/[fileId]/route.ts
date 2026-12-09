@@ -1,9 +1,9 @@
 import { connection } from "next/server";
-import { getCurrentUser } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { getLogger } from "@/lib/observability/logger";
-import { revealDelivery } from "@/lib/orders/delivery";
-import { getSupplierAdapterByCode } from "@/lib/supplier/registry";
+import { findSupplierOrderForUserItem } from "@/server/orders/queries";
+import { getCurrentUser } from "@/server/auth/session";
+import { getLogger } from "@/server/observability/logger";
+import { revealDelivery } from "@/server/orders/delivery";
+import { getSupplierAdapterByCode } from "@/server/supplier/registry";
 
 export const maxDuration = 60;
 
@@ -22,17 +22,7 @@ export async function GET(
   if (!user) return new Response("Tidak diizinkan", { status: 401 });
   const { orderNumber, itemId, fileId } = await ctx.params;
 
-  const item = await db.orderItem.findFirst({
-    where: { id: itemId, order: { orderNumber, userId: user.id } },
-    select: {
-      supplierOrders: {
-        where: { externalOrderId: { not: null } },
-        take: 1,
-        select: { externalOrderId: true, supplier: { select: { code: true } } },
-      },
-    },
-  });
-  const so = item?.supplierOrders[0];
+  const so = await findSupplierOrderForUserItem({ userId: user.id, orderNumber, itemId });
   if (!so?.externalOrderId) return new Response("Tidak ditemukan", { status: 404 });
 
   try {

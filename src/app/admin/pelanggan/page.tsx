@@ -6,10 +6,10 @@ import { Pill } from "@/components/admin/pill";
 import { Pagination } from "@/components/catalog/pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CUSTOMER_FILTERS, listCustomers, type CustomerFilter } from "@/lib/admin/customers";
-import { requirePermission } from "@/lib/auth/session";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { CUSTOMER_FILTERS, listCustomers, type CustomerFilter } from "@/server/admin/customers";
+import { requirePermission } from "@/server/auth/session";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
+import { cn } from "@/shared/utils";
 
 export const metadata: Metadata = { title: "Pelanggan" };
 

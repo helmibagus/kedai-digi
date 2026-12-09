@@ -4,10 +4,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 const url = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!url)("Pengajuan refund SUPPORT → FINANCE (database)", () => {
-  type Db = typeof import("@/lib/db").db;
+  type Db = typeof import("@/server/db").db;
   let db: Db;
-  let requests: typeof import("@/lib/orders/refund-requests");
-  let ops: typeof import("@/lib/wallet/operations");
+  let requests: typeof import("@/server/orders/refund-requests");
+  let ops: typeof import("@/server/wallet/operations");
   let productId: string;
 
   beforeAll(async () => {
@@ -18,9 +18,9 @@ describe.skipIf(!url)("Pengajuan refund SUPPORT → FINANCE (database)", () => {
       HASH_PEPPER: randomBytes(32).toString("base64"),
       APP_ENV: "development",
     });
-    ({ db } = await import("@/lib/db"));
-    requests = await import("@/lib/orders/refund-requests");
-    ops = await import("@/lib/wallet/operations");
+    ({ db } = await import("@/server/db"));
+    requests = await import("@/server/orders/refund-requests");
+    ops = await import("@/server/wallet/operations");
     const p = await db.product.create({
       data: {
         slug: `refund-uji-${randomUUID().slice(0, 8)}`,

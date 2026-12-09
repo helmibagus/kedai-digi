@@ -4,9 +4,9 @@ import { Pagination } from "@/components/catalog/pagination";
 import { ProductGrid } from "@/components/catalog/product-card";
 import { SearchBar } from "@/components/catalog/search-bar";
 import { Button } from "@/components/ui/button";
-import { presentCategory } from "@/lib/catalog/present";
-import { listPublicCategories, listPublicProducts, SORTS, type CatalogSort } from "@/lib/catalog/queries";
-import { cn } from "@/lib/utils";
+import { presentCategory } from "@/server/catalog/present";
+import { listPublicCategories, listPublicProducts, SORTS, type CatalogSort } from "@/server/catalog/queries";
+import { cn } from "@/shared/utils";
 
 const SORT_LABELS: Record<CatalogSort, string> = {
   populer: "Terpopuler",

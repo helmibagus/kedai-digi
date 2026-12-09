@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils";
 
 /** Kartu putih di atas krem, radius 16px, shadow-kartu. */
 export function Card({ className, ...props }: ComponentProps<"div">) {

@@ -8,12 +8,11 @@ import {
   resetCustomerTwoFactor,
   setUserSuspended,
   setWalletFrozen,
-} from "@/lib/admin/customers";
-import { verifyReauthentication } from "@/lib/auth/reauth";
-import { hit } from "@/lib/auth/rate-limit";
-import { requirePermissionOrThrow } from "@/lib/auth/session";
-import { sendVerificationEmail } from "@/lib/auth/verification";
-import { db } from "@/lib/db";
+} from "@/server/admin/customers";
+import { verifyReauthentication } from "@/server/auth/reauth";
+import { hit } from "@/server/auth/rate-limit";
+import { requirePermissionOrThrow } from "@/server/auth/session";
+import { findUnverifiedCustomer, sendVerificationEmail } from "@/server/auth/verification";
 
 const uuid = z.string().uuid();
 const back = (id: string, pesan: string): never =>
@@ -82,10 +81,7 @@ export async function addNoteAction(formData: FormData) {
 export async function resendVerificationAction(formData: FormData) {
   await requirePermissionOrThrow("customers.view");
   const id = uuid.parse(formData.get("userId"));
-  const u = await db.user.findFirst({
-    where: { id, role: "CUSTOMER", emailVerifiedAt: null },
-    select: { id: true, email: true, name: true },
-  });
+  const u = await findUnverifiedCustomer(id);
   if (!u) back(id, "Email pelanggan ini sudah terverifikasi.");
   const limit = await hit(`admin-resend-verify:${id}`, { limit: 3, windowSec: 3600 });
   if (!limit.ok) back(id, "Email verifikasi sudah dikirim beberapa kali. Coba lagi nanti.");

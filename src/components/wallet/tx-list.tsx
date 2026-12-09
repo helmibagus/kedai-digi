@@ -1,7 +1,7 @@
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
-import { TX_LABEL } from "@/lib/wallet/labels";
-import { cn } from "@/lib/utils";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
+import { TX_LABEL } from "@/server/wallet/labels";
+import { cn } from "@/shared/utils";
 
 type Tx = {
   id: string;

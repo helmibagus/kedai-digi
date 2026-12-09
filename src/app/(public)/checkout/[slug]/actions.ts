@@ -2,10 +2,10 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireUser } from "@/lib/auth/session";
-import { getLogger } from "@/lib/observability/logger";
-import { placeWalletOrder } from "@/lib/orders/checkout";
-import { processNewOrder } from "@/lib/orders/fulfillment";
+import { requireUser } from "@/server/auth/session";
+import { getLogger } from "@/server/observability/logger";
+import { placeWalletOrder } from "@/server/orders/checkout";
+import { processNewOrder } from "@/server/orders/fulfillment";
 
 const log = getLogger({ module: "checkout-action" });
 

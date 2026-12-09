@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getPostForEdit } from "@/server/content/admin";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -7,8 +8,7 @@ import { PageSkeleton } from "@/components/account/app-shell";
 import { PostEditor } from "@/components/admin/post-editor";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { requirePermission } from "@/lib/auth/session";
-import { db } from "@/lib/db";
+import { requirePermission } from "@/server/auth/session";
 import { deletePostAction, savePostAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Artikel" };
@@ -39,7 +39,7 @@ async function EditPost({ params, searchParams }: PageProps<"/admin/konten/blog/
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const isNew = id === "baru";
   if (!isNew && !z.string().uuid().safeParse(id).success) notFound();
-  const post = isNew ? null : await db.blogPost.findUnique({ where: { id } });
+  const post = isNew ? null : await getPostForEdit(id);
   if (!isNew && !post) notFound();
   const live = post && post.status !== "DRAFT" && wentLive(post.publishedAt);
   const slugLocked = wentLive(post?.publishedAt ?? null);

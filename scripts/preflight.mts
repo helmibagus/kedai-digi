@@ -10,8 +10,8 @@
 import "dotenv/config";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { db } from "@/lib/db";
-import { TWO_FACTOR_REQUIRED_ROLES } from "@/lib/auth/permissions";
+import { db } from "@/server/db";
+import { TWO_FACTOR_REQUIRED_ROLES } from "@/server/auth/permissions";
 
 type Level = "wajib" | "saran";
 const results: Array<{ ok: boolean; level: Level; label: string; detail?: string }> = [];
@@ -69,7 +69,7 @@ for (const slug of legal) {
   check("wajib", `Halaman legal /${slug} sudah final`, !src.includes("ComingSoonPage"), "masih placeholder");
 }
 const migrationDirs = readdirSync(join(root, "prisma/migrations")).filter((d) => /^\d/.test(d));
-const registry = readFileSync(join(root, "src/lib/payment/registry.ts"), "utf8");
+const registry = readFileSync(join(root, "src/server/payment/registry.ts"), "utf8");
 check(
   "wajib",
   "Binance Pay & crypto tetap nonaktif",

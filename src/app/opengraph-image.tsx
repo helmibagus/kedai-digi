@@ -1,4 +1,4 @@
-import { OG_SIZE, renderOg } from "@/lib/seo/og";
+import { OG_SIZE, renderOg } from "@/server/seo/og";
 
 export const alt = "Kedai Digi — kedai produk digital, langsung jadi.";
 export const size = OG_SIZE;

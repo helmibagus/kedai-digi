@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { SupplierAdapter, SupplierOrderStatus } from "@/lib/supplier/types";
+import type { SupplierAdapter, SupplierOrderStatus } from "@/server/supplier/types";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -23,8 +23,8 @@ const behaviour: {
 const placed = new Map<string, number>();
 let seq = 1000;
 
-vi.mock("@/lib/supplier/registry", async () => {
-  const { SupplierError } = await import("@/lib/supplier/types");
+vi.mock("@/server/supplier/registry", async () => {
+  const { SupplierError } = await import("@/server/supplier/types");
   const adapter: SupplierAdapter = {
     code: "itest",
     name: "Integration supplier",
@@ -51,12 +51,12 @@ vi.mock("@/lib/supplier/registry", async () => {
 });
 
 describe.skipIf(!url)("orders (database)", () => {
-  type Db = typeof import("@/lib/db").db;
+  type Db = typeof import("@/server/db").db;
   let db: Db;
-  let checkout: typeof import("@/lib/orders/checkout");
-  let fulfillment: typeof import("@/lib/orders/fulfillment");
-  let delivery: typeof import("@/lib/orders/delivery");
-  let ledger: typeof import("@/lib/wallet/ledger");
+  let checkout: typeof import("@/server/orders/checkout");
+  let fulfillment: typeof import("@/server/orders/fulfillment");
+  let delivery: typeof import("@/server/orders/delivery");
+  let ledger: typeof import("@/server/wallet/ledger");
   let slug: string;
 
   beforeAll(async () => {
@@ -67,11 +67,11 @@ describe.skipIf(!url)("orders (database)", () => {
       HASH_PEPPER: randomBytes(32).toString("base64"),
       APP_ENV: "development",
     });
-    ({ db } = await import("@/lib/db"));
-    checkout = await import("@/lib/orders/checkout");
-    fulfillment = await import("@/lib/orders/fulfillment");
-    delivery = await import("@/lib/orders/delivery");
-    ledger = await import("@/lib/wallet/ledger");
+    ({ db } = await import("@/server/db"));
+    checkout = await import("@/server/orders/checkout");
+    fulfillment = await import("@/server/orders/fulfillment");
+    delivery = await import("@/server/orders/delivery");
+    ledger = await import("@/server/wallet/ledger");
 
     const supplier = await db.supplier.upsert({
       where: { code: "itest" },

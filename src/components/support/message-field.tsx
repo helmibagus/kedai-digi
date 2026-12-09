@@ -2,7 +2,7 @@
 
 import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
-import { looksLikeCredential } from "@/lib/support/rules";
+import { looksLikeCredential } from "@/shared/support/rules";
 
 /**
  * Kolom pesan tiket dengan peringatan langsung bila pelanggan menempelkan password,

@@ -13,10 +13,10 @@ import {
 import Link from "next/link";
 import { ProductLogo } from "@/components/catalog/product-logo";
 import { Badge } from "@/components/ui/badge";
-import { presentCategory, presentProduct, stockLabel } from "@/lib/catalog/present";
-import type { ProductCardData } from "@/lib/catalog/queries";
-import { formatRupiah } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { presentCategory, presentProduct, stockLabel } from "@/server/catalog/present";
+import type { ProductCardData } from "@/server/catalog/queries";
+import { formatRupiah } from "@/shared/format";
+import { cn } from "@/shared/utils";
 
 /** Ikon pengganti gambar berdasarkan kata kunci kategori (supplier jarang memberi gambar). */
 export function CategoryIcon({ label }: { label: string }) {

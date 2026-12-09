@@ -2,8 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requirePermissionOrThrow } from "@/lib/auth/session";
-import { replyAsStaff, TICKET_NUMBER_RE, TicketError, updateTicketMeta } from "@/lib/support/tickets";
+import { requirePermissionOrThrow } from "@/server/auth/session";
+import { replyAsStaff, TICKET_NUMBER_RE, TicketError, updateTicketMeta } from "@/server/support/tickets";
 
 const status = z.enum(["OPEN", "IN_PROGRESS", "WAITING_CUSTOMER", "RESOLVED", "CLOSED"]);
 const back = (n: string, pesan: string): never =>

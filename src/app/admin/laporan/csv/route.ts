@@ -1,8 +1,8 @@
 import { connection } from "next/server";
-import { depositsByDay, salesByDay, wibRange } from "@/lib/admin/metrics";
-import { daysIn, resolvePeriod } from "@/lib/admin/periods";
-import { can, isRole, requiresTwoFactor } from "@/lib/auth/permissions";
-import { getCurrentUser } from "@/lib/auth/session";
+import { depositsByDay, salesByDay, wibRange } from "@/server/admin/metrics";
+import { daysIn, resolvePeriod } from "@/server/admin/periods";
+import { can, isRole, requiresTwoFactor } from "@/server/auth/permissions";
+import { getCurrentUser } from "@/server/auth/session";
 
 /** Unduhan CSV laporan harian (reports.finance.view). Angka rupiah tanpa format. */
 export async function GET(request: Request) {
