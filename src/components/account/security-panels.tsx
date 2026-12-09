@@ -1,12 +1,12 @@
 import { MonitorSmartphone } from "lucide-react";
+import { listActiveSessions } from "@/server/auth/session";
 import { logoutAllDevicesAction } from "@/app/(account)/security-actions";
 import { TwoFactorSetup } from "@/components/account/two-factor-setup";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { db } from "@/lib/db";
-import { formatDateTimeWib } from "@/lib/format";
-import type { CurrentUser } from "@/lib/auth/session";
+import { formatDateTimeWib } from "@/shared/format";
+import type { CurrentUser } from "@/server/auth/session";
 import { DisableTwoFactorForm } from "./disable-two-factor-form";
 
 export function TwoFactorCard({
@@ -54,12 +54,7 @@ export function TwoFactorCard({
 }
 
 export async function SessionsCard({ userId }: { userId: string }) {
-  const sessions = await db.session.findMany({
-    where: { userId, revokedAt: null, expires: { gt: new Date() } },
-    orderBy: { lastSeenAt: "desc" },
-    select: { id: true, userAgent: true, ip: true, lastSeenAt: true, createdAt: true },
-    take: 20,
-  });
+  const sessions = await listActiveSessions(userId);
   return (
     <Card>
       <CardHeader>

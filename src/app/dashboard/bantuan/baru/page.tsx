@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { listRecentOrdersForTicket } from "@/server/orders/queries";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
@@ -6,10 +7,9 @@ import { MessageField } from "@/components/support/message-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { requireUser } from "@/lib/auth/session";
-import { presentName } from "@/lib/catalog/present";
-import { db } from "@/lib/db";
-import { TICKET_CATEGORY_LABEL } from "@/lib/support/rules";
+import { requireUser } from "@/server/auth/session";
+import { presentName } from "@/server/catalog/present";
+import { TICKET_CATEGORY_LABEL } from "@/shared/support/rules";
 import { createTicketAction } from "../actions";
 
 export const metadata: Metadata = { title: "Buat tiket" };
@@ -35,12 +35,7 @@ async function NewTicket({ searchParams }: Pick<PageProps<"/dashboard/bantuan/ba
     : presetOrder
       ? "ORDER"
       : undefined;
-  const orders = await db.order.findMany({
-    where: { userId: user.id },
-    orderBy: { createdAt: "desc" },
-    take: 20,
-    select: { orderNumber: true, items: { select: { productName: true }, take: 1 } },
-  });
+  const orders = await listRecentOrdersForTicket(user.id);
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">

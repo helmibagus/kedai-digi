@@ -10,11 +10,11 @@ const suite = url ? describe : describe.skip;
 
 suite("catalog sync (integration)", () => {
   let mod: {
-    db: typeof import("@/lib/db").db;
-    syncCatalog: typeof import("@/lib/catalog/sync").syncCatalog;
-    MockSupplierAdapter: typeof import("@/lib/supplier/mock").MockSupplierAdapter;
-    MOCK_CATALOG: typeof import("@/lib/supplier/mock").MOCK_CATALOG;
-    curation: typeof import("@/lib/catalog/curation");
+    db: typeof import("@/server/db").db;
+    syncCatalog: typeof import("@/server/catalog/sync").syncCatalog;
+    MockSupplierAdapter: typeof import("@/server/supplier/mock").MockSupplierAdapter;
+    MOCK_CATALOG: typeof import("@/server/supplier/mock").MOCK_CATALOG;
+    curation: typeof import("@/server/catalog/curation");
   };
 
   beforeAll(async () => {
@@ -26,10 +26,10 @@ suite("catalog sync (integration)", () => {
       APP_ENV: "development",
     });
     const [{ db }, { syncCatalog }, { MockSupplierAdapter, MOCK_CATALOG }, curation] = await Promise.all([
-      import("@/lib/db"),
-      import("@/lib/catalog/sync"),
-      import("@/lib/supplier/mock"),
-      import("@/lib/catalog/curation"),
+      import("@/server/db"),
+      import("@/server/catalog/sync"),
+      import("@/server/supplier/mock"),
+      import("@/server/catalog/curation"),
     ]);
     mod = { db, syncCatalog, MockSupplierAdapter, MOCK_CATALOG, curation };
     // Angka contoh di tes ini memakai markup rata 15%.
@@ -188,7 +188,7 @@ suite("catalog sync (integration)", () => {
 
   it("never runs two syncs for the same supplier at once, and releases the lock afterwards", async () => {
     const { syncCatalog, MockSupplierAdapter } = mod;
-    const { SyncInProgressError } = await import("@/lib/catalog/sync");
+    const { SyncInProgressError } = await import("@/server/catalog/sync");
     // Adapter lambat agar dua sinkronisasi pasti tumpang tindih.
     class SlowAdapter extends MockSupplierAdapter {
       override async listCatalog(cursor: string | null) {

@@ -2,10 +2,10 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireUser } from "@/lib/auth/session";
-import { getRequestId } from "@/lib/observability/request-id";
-import { cancelDeposit, createDeposit } from "@/lib/payment/deposits";
-import { getPaymentConfig, validateDepositAmount } from "@/lib/wallet/config";
+import { requireUser } from "@/server/auth/session";
+import { getRequestId } from "@/server/observability/request-id";
+import { cancelDeposit, createDeposit } from "@/server/payment/deposits";
+import { getPaymentConfig, validateDepositAmount } from "@/server/wallet/config";
 
 const back = (galat: string): never => redirect(`/dashboard/deposit?galat=${encodeURIComponent(galat)}`);
 

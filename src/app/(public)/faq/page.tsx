@@ -4,8 +4,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Breadcrumbs, Storefront } from "@/components/catalog/storefront";
 import { JsonLd } from "@/components/seo/json-ld";
-import { listPublishedFaq } from "@/lib/content/queries";
-import { faqLd } from "@/lib/seo/json-ld";
+import { listPublishedFaq } from "@/server/content/queries";
+import { faqLd } from "@/server/seo/json-ld";
 
 export async function generateMetadata(): Promise<Metadata> {
   // Dibaca saat request: build tidak bergantung pada database.

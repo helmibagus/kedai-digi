@@ -1,4 +1,5 @@
 import { CheckCircle2, Clock, Download, QrCode, Smartphone, XCircle } from "lucide-react";
+import { getUserDeposit } from "@/server/wallet/queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,12 +10,11 @@ import { PageSkeleton } from "@/components/account/app-shell";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { AutoRefresh, Countdown } from "@/components/wallet/deposit-live";
-import { requireUser } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { env } from "@/lib/env";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
-import { EXPIRY_GRACE_MS, expireStaleDeposits } from "@/lib/payment/deposits";
-import { getPaymentAdapter } from "@/lib/payment/registry";
+import { requireUser } from "@/server/auth/session";
+import { env } from "@/server/env";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
+import { EXPIRY_GRACE_MS, expireStaleDeposits } from "@/server/payment/deposits";
+import { getPaymentAdapter } from "@/server/payment/registry";
 import { cancelDepositAction } from "../actions";
 import { simulatePaymentAction } from "./dev-actions";
 
@@ -35,10 +35,7 @@ async function DepositPayment({ params }: Pick<PageProps<"/dashboard/deposit/[id
 
   // Kedaluwarsakan deposit lama milik pelanggan ini dulu, agar status yang tampil akurat.
   await expireStaleDeposits({ userId: user.id });
-  const deposit = await db.deposit.findFirst({
-    where: { id, userId: user.id },
-    include: { payment: true },
-  });
+  const deposit = await getUserDeposit(user.id, id);
   if (!deposit) notFound();
   const payment = deposit.payment;
   const base = deposit.amount - (payment?.uniqueCode ?? 0n);

@@ -6,11 +6,11 @@ import { Pill } from "@/components/admin/pill";
 import { Pagination } from "@/components/catalog/pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { requirePermission } from "@/lib/auth/session";
-import { formatDateTimeWib } from "@/lib/format";
-import { TICKET_CATEGORY_LABEL, TICKET_PRIORITY_LABEL, TICKET_STATUS_STAFF } from "@/lib/support/rules";
-import { listStaffTickets, STAFF_TICKET_FILTERS, type StaffTicketFilter } from "@/lib/support/tickets";
-import { cn } from "@/lib/utils";
+import { requirePermission } from "@/server/auth/session";
+import { formatDateTimeWib } from "@/shared/format";
+import { TICKET_CATEGORY_LABEL, TICKET_PRIORITY_LABEL, TICKET_STATUS_STAFF } from "@/shared/support/rules";
+import { listStaffTickets, STAFF_TICKET_FILTERS, type StaffTicketFilter } from "@/server/support/tickets";
+import { cn } from "@/shared/utils";
 
 export const metadata: Metadata = { title: "Tiket" };
 

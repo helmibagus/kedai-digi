@@ -21,9 +21,9 @@ describe.skipIf(!url)("USD rate auto-refresh (database)", () => {
   });
 
   it("applies normal updates, holds large jumps, and respects manual mode", async () => {
-    const { db } = await import("@/lib/db");
-    const fx = await import("@/lib/catalog/fx");
-    const { latestFxRate } = await import("@/lib/catalog/settings");
+    const { db } = await import("@/server/db");
+    const fx = await import("@/server/catalog/fx");
+    const { latestFxRate } = await import("@/server/catalog/settings");
     await db.exchangeRate.deleteMany({ where: { baseCurrency: "USD" } });
     await db.siteSetting.deleteMany({ where: { key: { in: [fx.FX_AUTO_KEY, fx.FX_STATUS_KEY] } } });
 

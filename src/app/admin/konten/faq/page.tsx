@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
+import { listAllFaq } from "@/server/content/admin";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { requirePermission } from "@/lib/auth/session";
-import { db } from "@/lib/db";
+import { requirePermission } from "@/server/auth/session";
 import { deleteFaqAction, saveFaqAction, seedFaqAction } from "../actions";
 
 export const metadata: Metadata = { title: "FAQ" };
@@ -30,7 +30,7 @@ async function FaqAdmin({ searchParams }: Pick<PageProps<"/admin/konten/faq">, "
   await requirePermission("content.manage");
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-  const items = await db.faqItem.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
+  const items = await listAllFaq();
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">

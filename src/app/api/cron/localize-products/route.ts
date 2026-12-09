@@ -1,9 +1,9 @@
 import { connection } from "next/server";
-import { LocalizeBusyError, localizeBatch } from "@/lib/catalog/localize";
-import { revalidateCatalog } from "@/lib/catalog/revalidate";
-import { safeEqual } from "@/lib/crypto/hash";
-import { env } from "@/lib/env";
-import { getLogger } from "@/lib/observability/logger";
+import { LocalizeBusyError, localizeBatch } from "@/server/catalog/localize";
+import { revalidateCatalog } from "@/server/catalog/revalidate";
+import { safeEqual } from "@/server/crypto/hash";
+import { env } from "@/server/env";
+import { getLogger } from "@/server/observability/logger";
 
 export const maxDuration = 60;
 

@@ -2,14 +2,14 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireUser } from "@/lib/auth/session";
+import { requireUser } from "@/server/auth/session";
 import {
   closeByCustomer,
   createTicket,
   replyAsCustomer,
   TICKET_NUMBER_RE,
   TicketError,
-} from "@/lib/support/tickets";
+} from "@/server/support/tickets";
 
 const createSchema = z.object({
   category: z.enum(["ORDER", "PAYMENT", "ACCOUNT", "WARRANTY", "OTHER"]),

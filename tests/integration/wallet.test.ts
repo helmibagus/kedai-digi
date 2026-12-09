@@ -4,11 +4,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 const url = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!url)("wallet ledger (database)", () => {
-  type Db = typeof import("@/lib/db").db;
+  type Db = typeof import("@/server/db").db;
   let db: Db;
-  let ops: typeof import("@/lib/wallet/operations");
-  let ledger: typeof import("@/lib/wallet/ledger");
-  let reconcile: typeof import("@/lib/wallet/reconcile");
+  let ops: typeof import("@/server/wallet/operations");
+  let ledger: typeof import("@/server/wallet/ledger");
+  let reconcile: typeof import("@/server/wallet/reconcile");
 
   beforeAll(async () => {
     Object.assign(process.env, {
@@ -18,10 +18,10 @@ describe.skipIf(!url)("wallet ledger (database)", () => {
       HASH_PEPPER: randomBytes(32).toString("base64"),
       APP_ENV: "development",
     });
-    ({ db } = await import("@/lib/db"));
-    ops = await import("@/lib/wallet/operations");
-    ledger = await import("@/lib/wallet/ledger");
-    reconcile = await import("@/lib/wallet/reconcile");
+    ({ db } = await import("@/server/db"));
+    ops = await import("@/server/wallet/operations");
+    ledger = await import("@/server/wallet/ledger");
+    reconcile = await import("@/server/wallet/reconcile");
   });
 
   const user = (role: "CUSTOMER" | "FINANCE" | "ADMIN" | "SUPER_ADMIN" = "CUSTOMER") =>

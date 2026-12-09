@@ -6,11 +6,11 @@ import { Pagination } from "@/components/catalog/pagination";
 import { OrderStatusBadge } from "@/components/orders/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { requirePermission } from "@/lib/auth/session";
-import { presentName } from "@/lib/catalog/present";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
-import { ADMIN_ORDER_FILTERS, listAdminOrders, type AdminOrderFilter } from "@/lib/orders/queries";
-import { cn } from "@/lib/utils";
+import { requirePermission } from "@/server/auth/session";
+import { presentName } from "@/server/catalog/present";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
+import { ADMIN_ORDER_FILTERS, listAdminOrders, type AdminOrderFilter } from "@/server/orders/queries";
+import { cn } from "@/shared/utils";
 
 export const metadata: Metadata = { title: "Pesanan" };
 

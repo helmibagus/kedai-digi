@@ -6,11 +6,11 @@ import { PageSkeleton } from "@/components/account/app-shell";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { requireUser } from "@/lib/auth/session";
-import { formatRupiah } from "@/lib/format";
-import { getMaintenance } from "@/lib/ops/settings";
-import { getPaymentAdapter } from "@/lib/payment/registry";
-import { DEPOSIT_PRESETS, getPaymentConfig } from "@/lib/wallet/config";
+import { requireUser } from "@/server/auth/session";
+import { formatRupiah } from "@/shared/format";
+import { getMaintenance } from "@/server/ops/settings";
+import { getPaymentAdapter } from "@/server/payment/registry";
+import { DEPOSIT_PRESETS, getPaymentConfig } from "@/server/wallet/config";
 import { createDepositAction } from "./actions";
 
 export const metadata: Metadata = { title: "Deposit saldo" };

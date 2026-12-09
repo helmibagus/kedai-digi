@@ -1,13 +1,13 @@
 "use server";
 
+import { getUserDeposit } from "@/server/wallet/queries";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireUser } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { env } from "@/lib/env";
-import { buildSignedWebhook } from "@/lib/payment/mock";
-import { getPaymentAdapter } from "@/lib/payment/registry";
-import { handlePaymentWebhook } from "@/lib/payment/webhook";
+import { requireUser } from "@/server/auth/session";
+import { env } from "@/server/env";
+import { buildSignedWebhook } from "@/server/payment/mock";
+import { getPaymentAdapter } from "@/server/payment/registry";
+import { handlePaymentWebhook } from "@/server/payment/webhook";
 
 /**
  * HANYA development + gateway tiruan: kirim webhook "paid" bertanda tangan untuk deposit
@@ -18,7 +18,7 @@ export async function simulatePaymentAction(formData: FormData) {
   const adapter = getPaymentAdapter();
   if (env().APP_ENV !== "development" || adapter?.code !== "mock") redirect("/dashboard/deposit");
   const id = z.string().uuid().parse(formData.get("id"));
-  const deposit = await db.deposit.findFirst({ where: { id, userId: user.id }, include: { payment: true } });
+  const deposit = await getUserDeposit(user.id, id);
   const p = deposit?.payment;
   if (!p?.providerReference) redirect(`/dashboard/deposit/${id}`);
   const event = String(formData.get("event")) === "expired" ? "payment.expired" : "payment.paid";

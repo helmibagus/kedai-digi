@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils";
 
 /** Form GET ke /produk — berfungsi tanpa JavaScript. */
 export function SearchBar({

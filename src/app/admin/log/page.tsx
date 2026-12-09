@@ -5,17 +5,22 @@ import { PageSkeleton } from "@/components/account/app-shell";
 import { Pill } from "@/components/admin/pill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { Prisma } from "@/generated/prisma/client";
-import { requirePermission } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { formatDateTimeWib } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { requirePermission } from "@/server/auth/session";
+import {
+  listApiLogs,
+  listAuditLogs,
+  listEmailLogs,
+  listJobRuns,
+  LOG_PAGE_SIZE,
+} from "@/server/observability/logs";
+import { formatDateTimeWib } from "@/shared/format";
+import { cn } from "@/shared/utils";
 
 export const metadata: Metadata = { title: "Log" };
 
 const TABS = { audit: "Audit log", api: "API log", job: "Job", email: "Email" } as const;
 type Tab = keyof typeof TABS;
-const SIZE = 100;
+const SIZE = LOG_PAGE_SIZE;
 
 export default function LogPage({ searchParams }: PageProps<"/admin/log">) {
   return (
@@ -118,13 +123,7 @@ function Table({ head, children }: { head: string[]; children: React.ReactNode }
 const json = (v: unknown) => (v === null || v === undefined ? "" : JSON.stringify(v).slice(0, 300));
 
 async function AuditTable({ q }: { q: string }) {
-  const where: Prisma.AuditLogWhereInput = q ? { action: { startsWith: q } } : {};
-  const rows = await db.auditLog.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: SIZE,
-    include: { actor: { select: { email: true } } },
-  });
+  const rows = await listAuditLogs({ q });
   return (
     <Table head={["Waktu", "Aktor", "Aksi", "Entitas", "Alasan", "Perubahan"]}>
       {rows.map((r) => (
@@ -148,11 +147,7 @@ async function AuditTable({ q }: { q: string }) {
 }
 
 async function ApiTable({ q, errorsOnly }: { q: string; errorsOnly: boolean }) {
-  const where: Prisma.ApiLogWhereInput = {
-    ...(q ? { service: q.toLowerCase() } : {}),
-    ...(errorsOnly ? { error: { not: null } } : {}),
-  };
-  const rows = await db.apiLog.findMany({ where, orderBy: { createdAt: "desc" }, take: SIZE });
+  const rows = await listApiLogs({ q, errorsOnly });
   return (
     <Table head={["Waktu", "Layanan", "Aksi", "Status", "Durasi", "Galat / ringkasan"]}>
       {rows.map((r) => (
@@ -176,11 +171,7 @@ async function ApiTable({ q, errorsOnly }: { q: string; errorsOnly: boolean }) {
 }
 
 async function JobTable({ q, errorsOnly }: { q: string; errorsOnly: boolean }) {
-  const rows = await db.jobRun.findMany({
-    where: { ...(q ? { job: q } : {}), ...(errorsOnly ? { status: "FAILED" } : {}) },
-    orderBy: { startedAt: "desc" },
-    take: SIZE,
-  });
+  const rows = await listJobRuns({ q, errorsOnly });
   return (
     <Table head={["Mulai", "Job", "Status", "Durasi", "Item", "Galat"]}>
       {rows.map((r) => (
@@ -210,11 +201,7 @@ async function JobTable({ q, errorsOnly }: { q: string; errorsOnly: boolean }) {
 }
 
 async function EmailTable({ q, errorsOnly }: { q: string; errorsOnly: boolean }) {
-  const rows = await db.emailLog.findMany({
-    where: { ...(q ? { template: q } : {}), ...(errorsOnly ? { status: "FAILED" } : {}) },
-    orderBy: { createdAt: "desc" },
-    take: SIZE,
-  });
+  const rows = await listEmailLogs({ q, errorsOnly });
   return (
     <Table head={["Waktu", "Penerima", "Template", "Subjek", "Status"]}>
       {rows.map((r) => (

@@ -1,16 +1,15 @@
 "use server";
 
+import { saveSiteSettings } from "@/server/ops/site-settings";
 import { redirect } from "next/navigation";
-import { writeAuditLog } from "@/lib/audit";
-import { verifyReauthentication } from "@/lib/auth/reauth";
-import { requirePermissionOrThrow } from "@/lib/auth/session";
-import { db } from "@/lib/db";
+import { verifyReauthentication } from "@/server/auth/reauth";
+import { requirePermissionOrThrow } from "@/server/auth/session";
 import {
   getPaymentConfig,
   PAYMENT_SETTING_KEY,
   validatePaymentConfig,
   type PaymentConfig,
-} from "@/lib/wallet/config";
+} from "@/server/wallet/config";
 
 const rupiah = (v: FormDataEntryValue | null): bigint | null => {
   const d = String(v ?? "").replace(/[^\d]/g, "");
@@ -67,21 +66,15 @@ export async function savePaymentSettingsAction(formData: FormData) {
     maxOpenPerUser: c.maxOpenPerUser,
   });
   const value = show(next);
-  await db.$transaction(async (tx) => {
-    await tx.siteSetting.upsert({
-      where: { key: PAYMENT_SETTING_KEY },
-      create: { key: PAYMENT_SETTING_KEY, value, updatedById: user.id },
-      update: { value, updatedById: user.id },
-    });
-    await writeAuditLog({
-      tx,
-      actorId: user.id,
+  await saveSiteSettings({
+    actorId: user.id,
+    settings: [{ key: PAYMENT_SETTING_KEY, value }],
+    audit: {
       action: "payments.settings.update",
-      entityType: "SiteSetting",
       entityId: PAYMENT_SETTING_KEY,
       before: show(before),
       after: value,
-    });
+    },
   });
   redirect("/admin/pembayaran?pesan=disimpan");
 }

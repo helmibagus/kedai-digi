@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requirePermissionOrThrow } from "@/lib/auth/session";
+import { requirePermissionOrThrow } from "@/server/auth/session";
 import {
   ContentError,
   deleteDraftPost,
@@ -12,7 +12,7 @@ import {
   saveFaq,
   savePost,
   seedDefaultFaq,
-} from "@/lib/content/admin";
+} from "@/server/content/admin";
 
 const uuid = z.string().uuid();
 

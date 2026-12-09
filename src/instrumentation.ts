@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
-import { sharedSentryOptions } from "@/lib/observability/sentry-options";
+import { sharedSentryOptions } from "@/server/observability/sentry-options";
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs" || process.env.NEXT_RUNTIME === "edge") {

@@ -2,17 +2,23 @@ import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { z } from "zod";
 import { authConfig, type MfaState } from "@/auth.config";
-import { db } from "@/lib/db";
-import { hmac, randomToken } from "@/lib/crypto";
-import { env } from "@/lib/env";
-import { writeAuditLog } from "@/lib/audit";
-import { sendEmail } from "@/lib/email/send";
-import { getLogger } from "@/lib/observability/logger";
-import { maskEmail } from "@/lib/observability/redact";
-import { hit, peek, RATE_LIMITS } from "@/lib/auth/rate-limit";
-import { verifyPassword } from "@/lib/auth/password";
-import { verifyTwoFactor } from "@/lib/auth/two-factor";
-import { isRole, isStaff, requiresTwoFactor, sessionMaxAgeSeconds, type Role } from "@/lib/auth/permissions";
+import { db } from "@/server/db";
+import { hmac, randomToken } from "@/server/crypto";
+import { env } from "@/server/env";
+import { writeAuditLog } from "@/server/audit";
+import { sendEmail } from "@/server/email/send";
+import { getLogger } from "@/server/observability/logger";
+import { maskEmail } from "@/server/observability/redact";
+import { hit, peek, RATE_LIMITS } from "@/server/auth/rate-limit";
+import { verifyPassword } from "@/server/auth/password";
+import { verifyTwoFactor } from "@/server/auth/two-factor";
+import {
+  isRole,
+  isStaff,
+  requiresTwoFactor,
+  sessionMaxAgeSeconds,
+  type Role,
+} from "@/server/auth/permissions";
 
 /**
  * Kode error login. Dikirim ke form login (bukan pesan mentah) agar pesan tetap

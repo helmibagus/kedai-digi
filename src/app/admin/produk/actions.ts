@@ -2,23 +2,21 @@
 
 import { redirect, unstable_rethrow } from "next/navigation";
 import { z } from "zod";
-import { requirePermissionOrThrow } from "@/lib/auth/session";
+import { requirePermissionOrThrow } from "@/server/auth/session";
 import {
   approvePendingPrice,
   approveProducts,
   rejectPendingPrice,
   setProductsStatus,
   updateCategory,
-} from "@/lib/catalog/curation";
-import { revalidateCatalog } from "@/lib/catalog/revalidate";
-import { refreshUsdRate, setFxAuto } from "@/lib/catalog/fx";
-import { validateTiers, type PricingTier } from "@/lib/catalog/pricing";
-import { getPricingConfig, latestFxRate, PRICING_SETTING_KEY } from "@/lib/catalog/settings";
-import { SyncInProgressError, syncCatalog } from "@/lib/catalog/sync";
-import { writeAuditLog } from "@/lib/audit";
-import { db } from "@/lib/db";
-import { getLogger } from "@/lib/observability/logger";
-import { getSupplierAdapter } from "@/lib/supplier/registry";
+} from "@/server/catalog/curation";
+import { revalidateCatalog } from "@/server/catalog/revalidate";
+import { refreshUsdRate, setFxAuto, setManualUsdRate } from "@/server/catalog/fx";
+import { validateTiers, type PricingTier } from "@/server/catalog/pricing";
+import { latestFxRate, savePricingTiers } from "@/server/catalog/settings";
+import { SyncInProgressError, syncCatalog } from "@/server/catalog/sync";
+import { getLogger } from "@/server/observability/logger";
+import { getSupplierAdapter } from "@/server/supplier/registry";
 
 const log = getLogger({ module: "admin-catalog" });
 
@@ -172,29 +170,7 @@ export async function setUsdRateAction(formData: FormData) {
   const user = await requirePermissionOrThrow("pricing.manage");
   const parsed = fxSchema.safeParse(formData.get("rate"));
   if (!parsed.success) redirect("/admin/kategori?pesan=kurs-tidak-valid");
-  const previous = await latestFxRate("USD");
-  await db.$transaction(async (tx) => {
-    const row = await tx.exchangeRate.create({
-      data: {
-        baseCurrency: "USD",
-        quoteCurrency: "IDR",
-        rate: parsed.data,
-        source: "admin",
-        effectiveAt: new Date(),
-      },
-    });
-    await writeAuditLog({
-      tx,
-      actorId: user.id,
-      action: "pricing.fx.update",
-      entityType: "ExchangeRate",
-      entityId: row.id,
-      before: { USD_IDR: previous },
-      after: { USD_IDR: parsed.data },
-    });
-  });
-  // Kurs manual tidak boleh ditimpa pembaruan otomatis berikutnya.
-  await setFxAuto(false, user.id);
+  await setManualUsdRate(parsed.data, user.id);
   redirect("/admin/kategori?pesan=kurs-disimpan");
 }
 
@@ -233,30 +209,6 @@ export async function updateTiersAction(formData: FormData) {
   ];
   if (validateTiers(tiers)) redirect("/admin/kategori?pesan=jenjang-tidak-valid");
 
-  const before = (await getPricingConfig()).tiers;
-  await db.$transaction(async (tx) => {
-    const row = await tx.siteSetting.findUnique({ where: { key: PRICING_SETTING_KEY } });
-    const current = (row?.value as Record<string, unknown> | null) ?? {};
-    const value = {
-      ...current,
-      tiers: tiers.map((t) => ({ minCost: t.minCost.toString(), bps: t.bps.toString() })),
-    };
-    await tx.siteSetting.upsert({
-      where: { key: PRICING_SETTING_KEY },
-      create: { key: PRICING_SETTING_KEY, value, updatedById: user.id },
-      update: { value, updatedById: user.id },
-    });
-    const show = (ts: PricingTier[]) =>
-      ts.map((t) => ({ minCost: t.minCost.toString(), bps: t.bps.toString() }));
-    await writeAuditLog({
-      tx,
-      actorId: user.id,
-      action: "pricing.tiers.update",
-      entityType: "SiteSetting",
-      entityId: PRICING_SETTING_KEY,
-      before: { tiers: show(before) },
-      after: { tiers: show(tiers) },
-    });
-  });
+  await savePricingTiers(tiers, user.id);
   redirect("/admin/kategori?pesan=jenjang-disimpan");
 }

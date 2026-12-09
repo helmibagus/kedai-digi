@@ -5,7 +5,7 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { SupplierAdapter } from "@/lib/supplier/types";
+import type { SupplierAdapter } from "@/server/supplier/types";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -13,8 +13,8 @@ const supplier = { mode: "ok" as "ok" | "timeout", placeCalls: 0 };
 const SECRET = "Rahasia-Skenario-9";
 let seq = 5000;
 
-vi.mock("@/lib/supplier/registry", async () => {
-  const { SupplierError } = await import("@/lib/supplier/types");
+vi.mock("@/server/supplier/registry", async () => {
+  const { SupplierError } = await import("@/server/supplier/types");
   const adapter: SupplierAdapter = {
     code: "prdtest",
     name: "PRD scenario supplier",
@@ -44,19 +44,19 @@ vi.mock("@/lib/supplier/registry", async () => {
 });
 
 describe.skipIf(!url)("PRD §27 skenario wajib (database)", () => {
-  type Db = typeof import("@/lib/db").db;
+  type Db = typeof import("@/server/db").db;
   let db: Db;
-  let deposits: typeof import("@/lib/payment/deposits");
-  let webhook: typeof import("@/lib/payment/webhook");
-  let mock: typeof import("@/lib/payment/mock");
-  let checkout: typeof import("@/lib/orders/checkout");
-  let fulfillment: typeof import("@/lib/orders/fulfillment");
-  let delivery: typeof import("@/lib/orders/delivery");
-  let queries: typeof import("@/lib/orders/queries");
-  let tickets: typeof import("@/lib/support/tickets");
-  let ledger: typeof import("@/lib/wallet/ledger");
-  let ops: typeof import("@/lib/wallet/operations");
-  let reconcile: typeof import("@/lib/wallet/reconcile");
+  let deposits: typeof import("@/server/payment/deposits");
+  let webhook: typeof import("@/server/payment/webhook");
+  let mock: typeof import("@/server/payment/mock");
+  let checkout: typeof import("@/server/orders/checkout");
+  let fulfillment: typeof import("@/server/orders/fulfillment");
+  let delivery: typeof import("@/server/orders/delivery");
+  let queries: typeof import("@/server/orders/queries");
+  let tickets: typeof import("@/server/support/tickets");
+  let ledger: typeof import("@/server/wallet/ledger");
+  let ops: typeof import("@/server/wallet/operations");
+  let reconcile: typeof import("@/server/wallet/reconcile");
   let slug: string;
 
   beforeAll(async () => {
@@ -67,18 +67,18 @@ describe.skipIf(!url)("PRD §27 skenario wajib (database)", () => {
       HASH_PEPPER: randomBytes(32).toString("base64"),
       APP_ENV: "development",
     });
-    ({ db } = await import("@/lib/db"));
-    deposits = await import("@/lib/payment/deposits");
-    webhook = await import("@/lib/payment/webhook");
-    mock = await import("@/lib/payment/mock");
-    checkout = await import("@/lib/orders/checkout");
-    fulfillment = await import("@/lib/orders/fulfillment");
-    delivery = await import("@/lib/orders/delivery");
-    queries = await import("@/lib/orders/queries");
-    tickets = await import("@/lib/support/tickets");
-    ledger = await import("@/lib/wallet/ledger");
-    ops = await import("@/lib/wallet/operations");
-    reconcile = await import("@/lib/wallet/reconcile");
+    ({ db } = await import("@/server/db"));
+    deposits = await import("@/server/payment/deposits");
+    webhook = await import("@/server/payment/webhook");
+    mock = await import("@/server/payment/mock");
+    checkout = await import("@/server/orders/checkout");
+    fulfillment = await import("@/server/orders/fulfillment");
+    delivery = await import("@/server/orders/delivery");
+    queries = await import("@/server/orders/queries");
+    tickets = await import("@/server/support/tickets");
+    ledger = await import("@/server/wallet/ledger");
+    ops = await import("@/server/wallet/operations");
+    reconcile = await import("@/server/wallet/reconcile");
 
     const value = {
       qrisEnabled: true,

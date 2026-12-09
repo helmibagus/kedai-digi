@@ -2,15 +2,18 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { writeAuditLog } from "@/lib/audit";
-import { requirePermissionOrThrow } from "@/lib/auth/session";
-import { LocalizeBusyError, localizeBatch, relocalizeProduct } from "@/lib/catalog/localize";
-import { textToHtml } from "@/lib/catalog/localize-core";
-import { cleanText } from "@/lib/catalog/present";
-import { stripContacts } from "@/lib/catalog/rich-text";
-import { revalidateCatalog } from "@/lib/catalog/revalidate";
-import { db } from "@/lib/db";
-import { getLogger } from "@/lib/observability/logger";
+import { requirePermissionOrThrow } from "@/server/auth/session";
+import {
+  LocalizeBusyError,
+  localizeBatch,
+  relocalizeProduct,
+  saveManualProductContent,
+} from "@/server/catalog/localize";
+import { textToHtml } from "@/server/catalog/localize-core";
+import { cleanText } from "@/server/catalog/present";
+import { stripContacts } from "@/server/catalog/rich-text";
+import { revalidateCatalog } from "@/server/catalog/revalidate";
+import { getLogger } from "@/server/observability/logger";
 
 const log = getLogger({ module: "admin-localize" });
 
@@ -90,31 +93,12 @@ export async function updateProductContentAction(formData: FormData) {
 
   const { title, highlights, description } = parsed.data;
   const cleanTitle = cleanText(stripContacts(title)).slice(0, 90);
-  await db.$transaction(async (tx) => {
-    const before = await tx.product.findUnique({
-      where: { id: parsed.data.id },
-      select: { name: true, highlights: true, contentSource: true },
-    });
-    if (!before) return;
-    await tx.product.update({
-      where: { id: parsed.data.id },
-      data: {
-        name: cleanTitle,
-        highlights,
-        description: textToHtml(description) || null,
-        contentSource: "MANUAL",
-        localizedAt: new Date(),
-      },
-    });
-    await writeAuditLog({
-      tx,
-      actorId: user.id,
-      action: "catalog.product.content_edit",
-      entityType: "Product",
-      entityId: parsed.data.id,
-      before,
-      after: { name: cleanTitle, highlights, contentSource: "MANUAL" },
-    });
+  await saveManualProductContent({
+    productId: parsed.data.id,
+    actorId: user.id,
+    name: cleanTitle,
+    highlights,
+    descriptionHtml: textToHtml(description) || null,
   });
   revalidateCatalog({ immediate: true });
   redirect(`/admin/produk/${parsed.data.id}?pesan=disimpan`);

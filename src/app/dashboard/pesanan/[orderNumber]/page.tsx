@@ -11,12 +11,12 @@ import { OrderStatusBadge } from "@/components/orders/status-badge";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { AutoRefresh } from "@/components/wallet/deposit-live";
-import { requireUser } from "@/lib/auth/session";
-import { presentName } from "@/lib/catalog/present";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
-import { syncOrderItem } from "@/lib/orders/fulfillment";
-import { getUserOrder } from "@/lib/orders/queries";
-import { ORDER_STATUS_LABEL } from "@/lib/orders/rules";
+import { requireUser } from "@/server/auth/session";
+import { presentName } from "@/server/catalog/present";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
+import { syncOrderItem } from "@/server/orders/fulfillment";
+import { getUserOrder } from "@/server/orders/queries";
+import { ORDER_STATUS_LABEL } from "@/server/orders/rules";
 import { revealDeliveryAction } from "../actions";
 
 export const metadata: Metadata = { title: "Detail pesanan", robots: { index: false } };

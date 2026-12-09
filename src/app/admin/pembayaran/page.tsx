@@ -7,15 +7,20 @@ import { Pagination } from "@/components/catalog/pagination";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { PaymentStatus, Prisma } from "@/generated/prisma/client";
-import { can } from "@/lib/auth/permissions";
-import { requirePermission } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { env } from "@/lib/env";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
-import { getPaymentAdapter } from "@/lib/payment/registry";
-import { cn } from "@/lib/utils";
-import { getPaymentConfig } from "@/lib/wallet/config";
+import type { PaymentStatus } from "@/generated/prisma/client";
+import { can } from "@/server/auth/permissions";
+import { requirePermission } from "@/server/auth/session";
+import {
+  listAdminPayments,
+  PAYMENT_FILTERS,
+  PAYMENT_PAGE_SIZE,
+  type PaymentFilter,
+} from "@/server/payment/queries";
+import { env } from "@/server/env";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
+import { getPaymentAdapter } from "@/server/payment/registry";
+import { cn } from "@/shared/utils";
+import { getPaymentConfig } from "@/server/wallet/config";
 import { savePaymentSettingsAction } from "./actions";
 
 export const metadata: Metadata = { title: "Pembayaran" };
@@ -28,8 +33,8 @@ const STATUS_LABEL: Record<PaymentStatus, string> = {
   FAILED: "Gagal",
   REFUNDED: "Dikembalikan",
 };
-const FILTERS = ["ALL", "review", "PAID", "WAITING_PAYMENT", "EXPIRED", "FAILED"] as const;
-type Filter = (typeof FILTERS)[number];
+const FILTERS = PAYMENT_FILTERS;
+type Filter = PaymentFilter;
 const FILTER_LABEL: Record<Filter, string> = {
   ALL: "Semua",
   review: "Perlu ditinjau",
@@ -64,40 +69,10 @@ async function Payments({ searchParams }: Pick<PageProps<"/admin/pembayaran">, "
   const pesan = one(sp.pesan);
   const detail = one(sp.detail)?.slice(0, 160);
 
-  const where: Prisma.PaymentWhereInput =
-    filter === "ALL" ? {} : filter === "review" ? { reviewFlag: true } : { status: filter };
-  const size = 50;
-  const [config, items, total, lastWebhook, stats] = await Promise.all([
+  const size = PAYMENT_PAGE_SIZE;
+  const [config, { items, total, lastWebhook, paid30 }] = await Promise.all([
     getPaymentConfig(),
-    db.payment.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * size,
-      take: size,
-      select: {
-        id: true,
-        reference: true,
-        provider: true,
-        providerReference: true,
-        amount: true,
-        fee: true,
-        status: true,
-        reviewFlag: true,
-        createdAt: true,
-        paidAt: true,
-        user: { select: { email: true } },
-      },
-    }),
-    db.payment.count({ where }),
-    db.paymentWebhookEvent.findFirst({
-      orderBy: { createdAt: "desc" },
-      select: { createdAt: true, provider: true },
-    }),
-    db.payment.aggregate({
-      where: { status: "PAID", paidAt: { gte: daysAgo(30) } },
-      _sum: { netAmount: true, fee: true },
-      _count: true,
-    }),
+    listAdminPayments(filter, page),
   ]);
   const adapter = getPaymentAdapter();
   const webhookUrl = `${env().APP_URL}/api/webhooks/payment/qrisgate`;
@@ -128,8 +103,8 @@ async function Payments({ searchParams }: Pick<PageProps<"/admin/pembayaran">, "
         />
         <Stat
           label="30 hari terakhir"
-          value={`${stats._count} bayar · ${formatRupiah((stats._sum.netAmount ?? 0n) + (stats._sum.fee ?? 0n))}`}
-          hint={`Diterima via webhook · biaya gateway ${formatRupiah(stats._sum.fee ?? 0n)}`}
+          value={`${paid30.count} bayar · ${formatRupiah(paid30.gross)}`}
+          hint={`Diterima via webhook · biaya gateway ${formatRupiah(paid30.fee)}`}
         />
       </section>
 
@@ -344,8 +319,4 @@ function Stat({
       {hint ? <span className="text-caption text-muted-foreground">{hint}</span> : null}
     </div>
   );
-}
-
-function daysAgo(n: number): Date {
-  return new Date(Date.now() - n * 86400_000);
 }

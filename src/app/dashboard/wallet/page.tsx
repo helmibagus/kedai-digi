@@ -7,11 +7,11 @@ import { Pagination } from "@/components/catalog/pagination";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { TxList } from "@/components/wallet/tx-list";
-import { requireUser } from "@/lib/auth/session";
-import { formatRupiah } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import { TX_LABEL } from "@/lib/wallet/labels";
-import { getWalletView, parseTxType, TX_TYPES } from "@/lib/wallet/queries";
+import { requireUser } from "@/server/auth/session";
+import { formatRupiah } from "@/shared/format";
+import { cn } from "@/shared/utils";
+import { TX_LABEL } from "@/server/wallet/labels";
+import { getWalletView, parseTxType, TX_TYPES } from "@/server/wallet/queries";
 
 export const metadata: Metadata = { title: "Saldo" };
 

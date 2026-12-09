@@ -1,4 +1,5 @@
 import { ArrowLeft, Sparkles } from "lucide-react";
+import { getProductForEdit } from "@/server/catalog/admin-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,12 +9,11 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { requirePermission } from "@/lib/auth/session";
-import { htmlToText } from "@/lib/catalog/localize-core";
-import { presentName } from "@/lib/catalog/present";
-import { sanitizeDescription } from "@/lib/catalog/rich-text";
-import { db } from "@/lib/db";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
+import { requirePermission } from "@/server/auth/session";
+import { htmlToText } from "@/server/catalog/localize-core";
+import { presentName } from "@/server/catalog/present";
+import { sanitizeDescription } from "@/server/catalog/rich-text";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
 import { relocalizeProductAction, updateProductContentAction } from "../localize-actions";
 
 export const metadata: Metadata = { title: "Edit produk" };
@@ -51,31 +51,7 @@ async function EditProduct({
   await requirePermission("catalog.manage");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const product = await db.product.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      slug: true,
-      name: true,
-      description: true,
-      highlights: true,
-      contentSource: true,
-      localizedAt: true,
-      status: true,
-      sellingPrice: true,
-      reviewReason: true,
-      category: { select: { name: true } },
-      supplierProducts: {
-        select: {
-          rawName: true,
-          rawDescription: true,
-          externalId: true,
-          supplier: { select: { code: true } },
-        },
-        take: 1,
-      },
-    },
-  });
+  const product = await getProductForEdit(id);
   if (!product) notFound();
   const pesan = Array.isArray(sp.pesan) ? sp.pesan[0] : sp.pesan;
   const notice = pesan ? NOTICES[pesan] : undefined;

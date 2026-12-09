@@ -12,8 +12,8 @@ import {
   TrendingUp,
   Wrench,
 } from "lucide-react";
-import { brandFor, foregroundFor } from "@/lib/catalog/brands";
-import { cn } from "@/lib/utils";
+import { brandFor, foregroundFor } from "@/server/catalog/brands";
+import { cn } from "@/shared/utils";
 
 /** Ikon kelompok untuk produk tanpa logo merek (berdasarkan kategori/judul). */
 function GroupIcon({ label, className }: { label: string; className: string }) {

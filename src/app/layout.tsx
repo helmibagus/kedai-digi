@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { AnalyticsConsent } from "@/components/analytics/analytics-consent";
 import localFont from "next/font/local";
-import { publicSiteUrl } from "@/lib/brand";
+import { publicSiteUrl } from "@/server/brand";
 import "./globals.css";
 
 // Font di-host sendiri (OFL) — tidak memanggil Google Fonts saat build maupun runtime.

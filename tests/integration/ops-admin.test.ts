@@ -4,13 +4,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 const url = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!url)("Phase 6: tiket, pelanggan, laporan, maintenance (database)", () => {
-  type Db = typeof import("@/lib/db").db;
+  type Db = typeof import("@/server/db").db;
   let db: Db;
-  let tickets: typeof import("@/lib/support/tickets");
-  let customers: typeof import("@/lib/admin/customers");
-  let metrics: typeof import("@/lib/admin/metrics");
-  let ledger: typeof import("@/lib/wallet/ledger");
-  let deposits: typeof import("@/lib/payment/deposits");
+  let tickets: typeof import("@/server/support/tickets");
+  let customers: typeof import("@/server/admin/customers");
+  let metrics: typeof import("@/server/admin/metrics");
+  let ledger: typeof import("@/server/wallet/ledger");
+  let deposits: typeof import("@/server/payment/deposits");
 
   beforeAll(async () => {
     Object.assign(process.env, {
@@ -20,12 +20,12 @@ describe.skipIf(!url)("Phase 6: tiket, pelanggan, laporan, maintenance (database
       HASH_PEPPER: randomBytes(32).toString("base64"),
       APP_ENV: "development",
     });
-    ({ db } = await import("@/lib/db"));
-    tickets = await import("@/lib/support/tickets");
-    customers = await import("@/lib/admin/customers");
-    metrics = await import("@/lib/admin/metrics");
-    ledger = await import("@/lib/wallet/ledger");
-    deposits = await import("@/lib/payment/deposits");
+    ({ db } = await import("@/server/db"));
+    tickets = await import("@/server/support/tickets");
+    customers = await import("@/server/admin/customers");
+    metrics = await import("@/server/admin/metrics");
+    ledger = await import("@/server/wallet/ledger");
+    deposits = await import("@/server/payment/deposits");
   });
 
   const user = (role: "CUSTOMER" | "SUPPORT" | "SUPER_ADMIN" = "CUSTOMER") =>

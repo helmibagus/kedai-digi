@@ -2,10 +2,10 @@
 
 import { headers } from "next/headers";
 import { z } from "zod";
-import { hit } from "@/lib/auth/rate-limit";
-import { requireUser } from "@/lib/auth/session";
-import { getLogger } from "@/lib/observability/logger";
-import { DeliveryAccessError, revealDelivery } from "@/lib/orders/delivery";
+import { hit } from "@/server/auth/rate-limit";
+import { requireUser } from "@/server/auth/session";
+import { getLogger } from "@/server/observability/logger";
+import { DeliveryAccessError, revealDelivery } from "@/server/orders/delivery";
 
 const log = getLogger({ module: "delivery-reveal" });
 

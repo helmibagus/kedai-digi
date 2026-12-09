@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { SessionsCard, TwoFactorCard } from "@/components/account/security-panels";
-import { requiresTwoFactor } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requiresTwoFactor } from "@/server/auth/permissions";
+import { requireStaff } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "Keamanan admin" };
 

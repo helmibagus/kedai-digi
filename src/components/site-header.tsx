@@ -1,12 +1,12 @@
 import Link from "next/link";
+import { getWalletBalance } from "@/server/wallet/queries";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { isStaff } from "@/lib/auth/permissions";
-import { getCurrentUser } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { formatRupiah } from "@/lib/format";
+import { isStaff } from "@/server/auth/permissions";
+import { getCurrentUser } from "@/server/auth/session";
+import { formatRupiah } from "@/shared/format";
 
 /**
  * Header publik: putih dengan logo default (design system §9). Bagian akun dirender saat
@@ -66,9 +66,7 @@ async function HeaderAccount() {
       </Button>
     );
   }
-  const wallet = await db.wallet
-    .findUnique({ where: { userId: user.id }, select: { balance: true } })
-    .catch(() => null);
+  const wallet = await getWalletBalance(user.id).catch(() => null);
   return (
     <>
       {wallet ? (

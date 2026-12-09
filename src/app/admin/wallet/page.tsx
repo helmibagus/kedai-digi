@@ -9,12 +9,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TxList } from "@/components/wallet/tx-list";
-import { can } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
-import { ADJUSTMENT_STATUS } from "@/lib/wallet/labels";
-import { findCustomerByEmail, getWalletView, listAdjustments, walletTotals } from "@/lib/wallet/queries";
-import { lastReconcile } from "@/lib/wallet/reconcile";
+import { can } from "@/server/auth/permissions";
+import { requireStaff } from "@/server/auth/session";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
+import { ADJUSTMENT_STATUS } from "@/server/wallet/labels";
+import { findCustomerByEmail, getWalletView, listAdjustments, walletTotals } from "@/server/wallet/queries";
+import { lastReconcile } from "@/server/wallet/reconcile";
 import {
   cancelAdjustmentAction,
   decideAdjustmentAction,

@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
-import { publicSiteUrl } from "@/lib/brand";
-import { listSitemapEntries } from "@/lib/catalog/queries";
-import { listPostsForSitemap, listPublishedFaq } from "@/lib/content/queries";
+import { publicSiteUrl } from "@/server/brand";
+import { listSitemapEntries } from "@/server/catalog/queries";
+import { listPostsForSitemap, listPublishedFaq } from "@/server/content/queries";
 
 /**
  * Hanya halaman yang boleh diindeks. Halaman legal & info masih placeholder (noindex),

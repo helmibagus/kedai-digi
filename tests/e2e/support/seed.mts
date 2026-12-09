@@ -3,9 +3,9 @@
  * Playwright globalSetup lewat `tsx --conditions=react-server`.
  * Jangan pernah dijalankan terhadap database production (dicek di bawah).
  */
-import { encryptSecret } from "@/lib/crypto";
-import { db } from "@/lib/db";
-import { hashPassword } from "@/lib/auth/password";
+import { encryptSecret } from "@/server/crypto";
+import { db } from "@/server/db";
+import { hashPassword } from "@/server/auth/password";
 import { E2E } from "./fixtures";
 
 if (process.env.APP_ENV !== "development" || !/127\.0\.0\.1|localhost/.test(process.env.DATABASE_URL ?? "")) {

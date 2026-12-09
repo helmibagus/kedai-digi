@@ -44,11 +44,11 @@ describe.skipIf(!url)("AI localization (database)", () => {
   });
 
   it("translates sellable products, protects AI/manual content from sync, and redoes AI on supplier changes", async () => {
-    const { db } = await import("@/lib/db");
-    const { syncCatalog, resetSyncCursor } = await import("@/lib/catalog/sync");
-    const { MockSupplierAdapter, MOCK_CATALOG } = await import("@/lib/supplier/mock");
+    const { db } = await import("@/server/db");
+    const { syncCatalog, resetSyncCursor } = await import("@/server/catalog/sync");
+    const { MockSupplierAdapter, MOCK_CATALOG } = await import("@/server/supplier/mock");
     const { localizeBatch, countPendingLocalization, LocalizeBusyError } =
-      await import("@/lib/catalog/localize");
+      await import("@/server/catalog/localize");
 
     // Katalog bersih + kurs agar item USD ikut masuk.
     await db.exchangeRate.create({

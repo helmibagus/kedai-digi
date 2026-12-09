@@ -1,4 +1,5 @@
 import { ShieldAlert, Wallet } from "lucide-react";
+import { getWalletBalance } from "@/server/wallet/queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,13 +11,12 @@ import { ProductLogo } from "@/components/catalog/product-logo";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { requireUser } from "@/lib/auth/session";
-import { presentName } from "@/lib/catalog/present";
-import { db } from "@/lib/db";
-import { formatRupiah } from "@/lib/format";
-import { getMaintenance } from "@/lib/ops/settings";
-import { getCheckoutQuote } from "@/lib/orders/checkout";
-import { getPaymentConfig } from "@/lib/wallet/config";
+import { requireUser } from "@/server/auth/session";
+import { presentName } from "@/server/catalog/present";
+import { formatRupiah } from "@/shared/format";
+import { getMaintenance } from "@/server/ops/settings";
+import { getCheckoutQuote } from "@/server/orders/checkout";
+import { getPaymentConfig } from "@/server/wallet/config";
 import { confirmCheckoutAction } from "./actions";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false, follow: false } };
@@ -77,7 +77,7 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[slug]">)
     : quote.minQty;
   const total = quote.unitPrice * BigInt(quantity);
   const [wallet, payment, maintenance] = await Promise.all([
-    db.wallet.findUnique({ where: { userId: user.id }, select: { balance: true, status: true } }),
+    getWalletBalance(user.id),
     getPaymentConfig(),
     getMaintenance(),
   ]);

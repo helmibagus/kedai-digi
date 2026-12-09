@@ -5,13 +5,11 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { todayWib } from "@/lib/admin/metrics";
-import { requirePermission } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
-import { countCustomers, getLaunchSettings } from "@/lib/ops/launch";
-import { goNoGo, HYPERCARE_DAYS, hypercareDay } from "@/lib/ops/launch-rules";
-import { cn } from "@/lib/utils";
+import { requirePermission } from "@/server/auth/session";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
+import { getHypercareSnapshot } from "@/server/ops/hypercare";
+import { HYPERCARE_DAYS } from "@/server/ops/launch-rules";
+import { cn } from "@/shared/utils";
 
 export const metadata: Metadata = { title: "Hypercare" };
 
@@ -27,23 +25,15 @@ export default function HypercarePage() {
   );
 }
 
-const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
-
-/** Hari WIB (YYYY-MM-DD) dari sebuah waktu. */
-const wibDay = (d: Date) => todayWib(d);
-
 async function Hypercare() {
   await requirePermission("reports.finance.view");
-  const since24 = hoursAgo(24);
-  const launch = await getLaunchSettings();
-  const now = new Date();
-  const day = hypercareDay(launch.startedAt, now);
-  const windowStart = launch.startedAt ? new Date(launch.startedAt) : since24;
-
-  const [
+  const {
+    launch,
+    day,
+    decision,
     customers,
     lastReconcile,
-    reconcileRuns,
+    reconcileFresh,
     failedJobs,
     unknownOrders,
     reviewDeposits,
@@ -53,56 +43,8 @@ async function Hypercare() {
     newCustomers,
     orders24,
     deposits24,
-  ] = await Promise.all([
-    countCustomers(),
-    db.jobRun.findFirst({
-      where: { job: "wallet-reconcile" },
-      orderBy: { startedAt: "desc" },
-      select: { status: true, startedAt: true, error: true },
-    }),
-    db.jobRun.findMany({
-      where: { job: "wallet-reconcile", startedAt: { gte: windowStart } },
-      select: { status: true, startedAt: true },
-    }),
-    db.jobRun.findMany({
-      where: { status: "FAILED", startedAt: { gte: since24 } },
-      orderBy: { startedAt: "desc" },
-      take: 5,
-      select: { job: true, startedAt: true },
-    }),
-    db.order.count({
-      where: {
-        OR: [{ status: "UNKNOWN" }, { status: "PROCESSING", createdAt: { lt: hoursAgo(0.5) } }],
-      },
-    }),
-    db.deposit.count({ where: { reviewFlag: true } }),
-    db.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } }),
-    db.refund.count({ where: { status: "PENDING_APPROVAL" } }),
-    db.apiLog.groupBy({
-      by: ["service"],
-      where: { createdAt: { gte: since24 }, OR: [{ statusCode: { gte: 500 } }, { error: { not: null } }] },
-      _count: true,
-    }),
-    db.user.count({ where: { role: "CUSTOMER", createdAt: { gte: since24 } } }),
-    db.order.aggregate({ where: { createdAt: { gte: since24 } }, _count: true, _sum: { totalAmount: true } }),
-    db.deposit.aggregate({
-      where: { status: "PAID", paidAt: { gte: since24 } },
-      _count: true,
-      _sum: { amount: true },
-    }),
-  ]);
-
-  const mismatchDays = new Set(
-    reconcileRuns.filter((r) => r.status === "FAILED").map((r) => wibDay(r.startedAt)),
-  );
-  const decision = goNoGo({
-    day,
-    reconcileMismatchDays: launch.startedAt ? mismatchDays.size : 0,
-    unknownOrdersOpen: unknownOrders,
-    reviewDepositsOpen: reviewDeposits,
-  });
-  const reconcileFresh = lastReconcile ? lastReconcile.startedAt > hoursAgo(26) : false;
-  const errorTotal = integrationErrors.reduce((n, g) => n + g._count, 0);
+  } = await getHypercareSnapshot();
+  const errorTotal = integrationErrors.reduce((n, g) => n + g.count, 0);
 
   const checks: Array<{ label: string; value: string; ok: boolean; href: string; detail?: string }> = [
     {
@@ -145,7 +87,7 @@ async function Hypercare() {
       value: String(errorTotal),
       ok: errorTotal === 0,
       href: "/admin/log",
-      detail: integrationErrors.map((g) => `${g.service}: ${g._count}`).join(" · ") || undefined,
+      detail: integrationErrors.map((g) => `${g.service}: ${g.count}`).join(" · ") || undefined,
     },
   ];
 
@@ -217,15 +159,11 @@ async function Hypercare() {
         </h2>
         <dl className="grid gap-3 sm:grid-cols-3">
           <Stat label="Pelanggan baru" value={String(newCustomers)} />
-          <Stat
-            label="Pesanan"
-            value={String(orders24._count)}
-            hint={formatRupiah(orders24._sum.totalAmount ?? 0n)}
-          />
+          <Stat label="Pesanan" value={String(orders24.count)} hint={formatRupiah(orders24.amount)} />
           <Stat
             label="Deposit masuk"
-            value={String(deposits24._count)}
-            hint={formatRupiah(deposits24._sum.amount ?? 0n)}
+            value={String(deposits24.count)}
+            hint={formatRupiah(deposits24.amount)}
           />
         </dl>
       </section>

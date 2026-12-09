@@ -10,12 +10,12 @@ import { OrderStatusBadge } from "@/components/orders/status-badge";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { can } from "@/lib/auth/permissions";
-import { requirePermission } from "@/lib/auth/session";
-import { presentName } from "@/lib/catalog/present";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
-import { getAdminOrder } from "@/lib/orders/queries";
-import { ORDER_STATUS_LABEL } from "@/lib/orders/rules";
+import { can } from "@/server/auth/permissions";
+import { requirePermission } from "@/server/auth/session";
+import { presentName } from "@/server/catalog/present";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
+import { getAdminOrder } from "@/server/orders/queries";
+import { ORDER_STATUS_LABEL } from "@/server/orders/rules";
 import {
   adminRevealAction,
   approveRefundAction,

@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { db } from "@/lib/db";
-import { getLogger } from "@/lib/observability/logger";
+import { pingDatabase } from "@/server/ops/health";
+import { getLogger } from "@/server/observability/logger";
 
 /**
  * GET /api/health — untuk uptime monitoring (PRD 13). Tidak membocorkan detail error.
@@ -10,7 +10,7 @@ export async function GET() {
   await connection();
   const started = Date.now();
   try {
-    await db.$queryRaw`SELECT 1`;
+    await pingDatabase();
     return Response.json(
       { data: { status: "ok", database: "ok", latencyMs: Date.now() - started } },
       { headers: { "Cache-Control": "no-store" } },

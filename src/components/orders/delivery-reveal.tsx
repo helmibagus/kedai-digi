@@ -4,7 +4,7 @@ import { Check, Copy, Download, Eye, EyeOff, FileArchive } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { splitAccount } from "@/lib/orders/account-format";
+import { splitAccount } from "@/shared/orders/account-format";
 
 type Result =
   | { ok: true; accounts: string[]; files: Array<{ id: string; name: string; size: number | null }> }

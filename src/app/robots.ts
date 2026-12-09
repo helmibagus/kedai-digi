@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { publicSiteUrl } from "@/lib/brand";
+import { publicSiteUrl } from "@/server/brand";
 
 export default function robots(): MetadataRoute.Robots {
   const base = publicSiteUrl();

@@ -10,11 +10,11 @@ import { OrderStatusBadge } from "@/components/orders/status-badge";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getCustomer } from "@/lib/admin/customers";
-import { can, type Role } from "@/lib/auth/permissions";
-import { requirePermission } from "@/lib/auth/session";
-import { formatDateTimeWib, formatRupiah } from "@/lib/format";
-import { DEPOSIT_STATUS, TX_LABEL } from "@/lib/wallet/labels";
+import { getCustomer } from "@/server/admin/customers";
+import { can, type Role } from "@/server/auth/permissions";
+import { requirePermission } from "@/server/auth/session";
+import { formatDateTimeWib, formatRupiah } from "@/shared/format";
+import { DEPOSIT_STATUS, TX_LABEL } from "@/server/wallet/labels";
 import {
   addNoteAction,
   freezeWalletAction,

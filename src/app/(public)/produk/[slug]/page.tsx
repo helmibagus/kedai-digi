@@ -19,12 +19,12 @@ import { Breadcrumbs, Storefront } from "@/components/catalog/storefront";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { publicSiteUrl } from "@/lib/brand";
-import { getLiveStock } from "@/lib/catalog/live-stock";
-import { presentCategory, presentName, presentProduct } from "@/lib/catalog/present";
-import { getPublicProduct } from "@/lib/catalog/queries";
-import { plainSummary, sanitizeDescription } from "@/lib/catalog/rich-text";
-import { formatRupiah } from "@/lib/format";
+import { publicSiteUrl } from "@/server/brand";
+import { getLiveStock } from "@/server/catalog/live-stock";
+import { presentCategory, presentName, presentProduct } from "@/server/catalog/present";
+import { getPublicProduct } from "@/server/catalog/queries";
+import { plainSummary, sanitizeDescription } from "@/server/catalog/rich-text";
+import { formatRupiah } from "@/shared/format";
 
 const DELIVERY = {
   CODE: {

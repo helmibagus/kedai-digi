@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { addDays, salesByDay, sumSales, todayWib, wibRange } from "@/lib/admin/metrics";
+import { addDays, sumSales } from "@/server/admin/metrics";
+import { getAdminOverview } from "@/server/admin/overview";
 import {
   accessFor,
   can,
@@ -14,15 +15,11 @@ import {
   type Access,
   type Permission,
   type Role,
-} from "@/lib/auth/permissions";
-import { db } from "@/lib/db";
-import { formatRupiah } from "@/lib/format";
-import { getMaintenance } from "@/lib/ops/settings";
-import { getPaymentAdapter } from "@/lib/payment/registry";
-import { getSupplierAdapter } from "@/lib/supplier/registry";
-import { cn } from "@/lib/utils";
-import { getPaymentConfig } from "@/lib/wallet/config";
-import { requireStaff } from "@/lib/auth/session";
+} from "@/server/auth/permissions";
+import { formatRupiah } from "@/shared/format";
+import { getPaymentAdapter } from "@/server/payment/registry";
+import { cn } from "@/shared/utils";
+import { requireStaff } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -62,30 +59,12 @@ export default function AdminHome() {
   );
 }
 
-function minutesAgo(n: number): Date {
-  return new Date(Date.now() - n * 60_000);
-}
-
-async function supplierBalance(): Promise<string> {
-  const adapter = getSupplierAdapter();
-  if (!adapter) return "Belum terhubung";
-  try {
-    const b = await adapter.getBalance();
-    return `${b.amount} ${b.currency}`;
-  } catch {
-    return "Tidak bisa dicek";
-  }
-}
-
 async function AdminContent() {
   const user = await requireStaff();
   const role = user.role as Role;
   const finance = can(role, "reports.finance.view");
-  const today = todayWib();
-  const last30 = wibRange(addDays(today, -29), today);
-  const thirtyAgo = last30.from;
-
-  const [
+  const {
+    today,
     sales,
     customers,
     newCustomers,
@@ -103,35 +82,7 @@ async function AdminContent() {
     balance,
     payment,
     maintenance,
-  ] = await Promise.all([
-    finance ? salesByDay(last30.from, last30.to) : Promise.resolve([]),
-    db.user.count({ where: { role: "CUSTOMER", status: { not: "DELETED" } } }),
-    db.user.count({ where: { role: "CUSTOMER", createdAt: { gte: thirtyAgo } } }),
-    finance ? db.wallet.aggregate({ _sum: { balance: true } }) : Promise.resolve(null),
-    finance
-      ? db.deposit.aggregate({
-          where: { status: "PAID", paidAt: { gte: thirtyAgo } },
-          _sum: { amount: true },
-          _count: true,
-        })
-      : Promise.resolve(null),
-    db.deposit.count({ where: { status: "WAITING_PAYMENT" } }),
-    db.order.count({ where: { status: "FAILED", createdAt: { gte: thirtyAgo } } }),
-    db.order.count({
-      where: {
-        OR: [{ status: "UNKNOWN" }, { status: "PROCESSING", createdAt: { lt: minutesAgo(30) } }],
-      },
-    }),
-    db.deposit.count({ where: { reviewFlag: true } }),
-    db.product.count({ where: { status: "DRAFT" } }),
-    db.product.count({ where: { pendingSellingPrice: { not: null } } }),
-    db.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } }),
-    db.walletAdjustment.count({ where: { status: "PENDING" } }),
-    db.refund.count({ where: { status: "PENDING_APPROVAL" } }),
-    finance || can(role, "catalog.manage") ? supplierBalance() : Promise.resolve(null),
-    getPaymentConfig(),
-    getMaintenance(),
-  ]);
+  } = await getAdminOverview({ finance, supplierBalance: finance || can(role, "catalog.manage") });
   const total = sumSales(sales);
   const todaySales = sales.find((r) => r.day === today);
   const qrisLive = payment.qrisEnabled && getPaymentAdapter() !== null && !maintenance.enabled;
@@ -252,12 +203,12 @@ async function AdminContent() {
               />
               <Stat
                 label="Deposit masuk"
-                value={formatRupiah(deposits30?._sum.amount ?? 0n)}
-                hint={`${deposits30?._count ?? 0} transaksi · ${waitingDeposits} menunggu bayar`}
+                value={formatRupiah(deposits30?.amount ?? 0n)}
+                hint={`${deposits30?.count ?? 0} transaksi · ${waitingDeposits} menunggu bayar`}
               />
               <Stat
                 label="Saldo pelanggan (kewajiban)"
-                value={formatRupiah(liabilities?._sum.balance ?? 0n)}
+                value={formatRupiah(liabilities ?? 0n)}
                 hint="Total saldo yang belum dibelanjakan"
               />
             </>

@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { brandSvgDataUri } from "@/lib/brand";
+import { brandSvgDataUri } from "@/server/brand";
 
 export const size = { width: 180, height: 180 };
 export const contentType = "image/png";
