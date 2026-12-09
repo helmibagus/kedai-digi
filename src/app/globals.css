@@ -1,0 +1,177 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Kedai Digi design tokens — sumber: design system "Kedai Digi" (project/tokens.json).
+ * Komposisi: 60% krem/putih, 30% hijau, 10% kunyit.
+ * Aturan kontras: teks di atas kunyit SELALU tinta. hijau-daun bukan untuk teks body.
+ */
+:root {
+  /* Palet brand */
+  --kd-hijau-kedai: #0f5e4a;
+  --kd-hijau-tua: #0a4536;
+  --kd-hijau-daun: #1f9d74;
+  --kd-hijau-muda: #e3f1eb;
+  --kd-kunyit: #f2a93b;
+  --kd-kunyit-muda: #fdf1dc;
+  --kd-krem: #fbf7ef;
+  --kd-putih: #ffffff;
+  --kd-tinta: #1b2420;
+  --kd-tinta-redup: #5b6b64;
+  --kd-garis: #e6e0d4;
+  --kd-sukses: #17804f;
+  --kd-peringatan: #9a5b00;
+  --kd-galat: #c2412d;
+
+  /* Peran semantik (dipakai komponen shadcn/ui) */
+  --background: var(--kd-krem);
+  --foreground: var(--kd-tinta);
+  --card: var(--kd-putih);
+  --card-foreground: var(--kd-tinta);
+  --popover: var(--kd-putih);
+  --popover-foreground: var(--kd-tinta);
+  --primary: var(--kd-hijau-kedai);
+  --primary-hover: var(--kd-hijau-tua);
+  --primary-foreground: var(--kd-putih);
+  --secondary: var(--kd-hijau-muda);
+  --secondary-foreground: var(--kd-hijau-kedai);
+  --accent: var(--kd-kunyit);
+  --accent-foreground: var(--kd-tinta);
+  --muted: var(--kd-krem);
+  --muted-foreground: var(--kd-tinta-redup);
+  --destructive: var(--kd-galat);
+  --destructive-foreground: var(--kd-putih);
+  --success: var(--kd-sukses);
+  --warning: var(--kd-peringatan);
+  --warning-surface: var(--kd-kunyit-muda);
+  --border: var(--kd-garis);
+  /* Border input memakai tinta-redup agar kontras ≥ 3:1 (WCAG 1.4.11). */
+  --input: var(--kd-tinta-redup);
+  --ring: var(--kd-hijau-kedai);
+}
+
+@theme inline {
+  --color-hijau-kedai: var(--kd-hijau-kedai);
+  --color-hijau-tua: var(--kd-hijau-tua);
+  --color-hijau-daun: var(--kd-hijau-daun);
+  --color-hijau-muda: var(--kd-hijau-muda);
+  --color-kunyit: var(--kd-kunyit);
+  --color-kunyit-muda: var(--kd-kunyit-muda);
+  --color-krem: var(--kd-krem);
+  --color-putih: var(--kd-putih);
+  --color-tinta: var(--kd-tinta);
+  --color-tinta-redup: var(--kd-tinta-redup);
+  --color-garis: var(--kd-garis);
+  --color-sukses: var(--kd-sukses);
+  --color-peringatan: var(--kd-peringatan);
+  --color-galat: var(--kd-galat);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Radius: kartu 16px, tombol & input 10px, badge 6px. */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --shadow-kartu: 0 1px 2px rgba(27, 36, 32, 0.06), 0 4px 12px rgba(27, 36, 32, 0.06);
+  --shadow-angkat: 0 8px 24px rgba(27, 36, 32, 0.12);
+
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Skala teks brand (tokens.json → type) */
+  --text-display: 48px;
+  --text-display--line-height: 56px;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 800;
+  --text-h1: 36px;
+  --text-h1--line-height: 44px;
+  --text-h1--letter-spacing: -0.01em;
+  --text-h1--font-weight: 700;
+  --text-h2: 28px;
+  --text-h2--line-height: 36px;
+  --text-h2--font-weight: 700;
+  --text-h3: 20px;
+  --text-h3--line-height: 28px;
+  --text-h3--font-weight: 700;
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 28px;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-label: 14px;
+  --text-label--line-height: 20px;
+  --text-label--font-weight: 600;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-caption--font-weight: 500;
+  --text-harga: 22px;
+  --text-harga--line-height: 28px;
+  --text-harga--font-weight: 800;
+  --text-kode: 15px;
+  --text-kode--line-height: 22px;
+  --text-kode--font-weight: 500;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Motif lengkung tenda (tiga setengah lingkaran) dari logo. */
+@utility motif-tenda {
+  background-image: radial-gradient(
+    circle at 50% 0,
+    var(--kd-hijau-muda) 0 calc(var(--tenda-size, 48px) / 2),
+    transparent calc(var(--tenda-size, 48px) / 2 + 0.5px)
+  );
+  background-size: var(--tenda-size, 48px) calc(var(--tenda-size, 48px) / 2);
+  background-repeat: repeat-x;
+}
+
+/* Grid piksel (kotak membulat) dari logo. */
+@utility motif-piksel {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--kd-hijau-kedai) 12%, transparent) 0 3px,
+    transparent 3.5px
+  );
+  background-size: 16px 16px;
+}

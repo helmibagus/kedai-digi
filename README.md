@@ -1,0 +1,107 @@
+# Kedai Digi
+
+**Kedai produk digital, langsung jadi.** Marketplace produk digital untuk pasar Indonesia (PRD v1.4).
+
+Repo ini berisi **Phase 1 — Foundation**: fondasi aplikasi, database, autentikasi, keamanan, dan observability.
+Fitur marketplace, wallet, pembayaran QRIS, dan pesanan dibangun di phase berikutnya (PRD §25).
+
+## Stack
+
+| Komponen      | Teknologi                                                         |
+| ------------- | ----------------------------------------------------------------- |
+| Framework     | Next.js 16 (App Router, Cache Components) + React 19, TypeScript  |
+| UI            | Tailwind CSS 4 + komponen shadcn/ui dengan token brand Kedai Digi |
+| Database      | PostgreSQL di Supabase, Prisma 7 (driver adapter `pg`)            |
+| Auth          | Auth.js v5 (Credentials), sesi tercatat di DB, 2FA TOTP           |
+| Email         | Resend + React Email                                              |
+| Observability | Sentry (data sensitif di-scrub), log JSON (pino) dengan requestId |
+| Test          | Vitest                                                            |
+
+## Menjalankan lokal
+
+```bash
+pnpm install
+cp .env.example .env          # isi DATABASE_URL / DIRECT_URL
+pnpm keys:generate            # tempel hasilnya ke .env
+pnpm db:migrate:deploy        # terapkan migrasi
+pnpm dev
+```
+
+Dengan `EMAIL_PROVIDER=console`, email (termasuk link verifikasi) tampil di log server.
+
+### Akun Super Admin pertama
+
+```bash
+pnpm admin:create --email=owner@kedaidigi.com --name="Nama Pemilik"
+```
+
+Skrip mencetak link sekali pakai (berlaku 1 jam) untuk membuat password. Setelah login, 2FA wajib
+diaktifkan di `/admin/security` sebelum fitur admin lain bisa dibuka.
+
+## Perintah
+
+| Perintah                 | Fungsi                                                              |
+| ------------------------ | ------------------------------------------------------------------- |
+| `pnpm lint`              | ESLint                                                              |
+| `pnpm typecheck`         | Generate Prisma client + route types, lalu `tsc --noEmit`           |
+| `pnpm test`              | Unit test (Vitest)                                                  |
+| `pnpm build`             | Build produksi                                                      |
+| `pnpm db:migrate:deploy` | Terapkan migrasi (dijalankan juga oleh `vercel-build`)              |
+| `pnpm db:drift`          | Gagal jika database ≠ `schema.prisma` (dipakai CI)                  |
+| `pnpm keys:generate`     | Buat `AUTH_SECRET`, `ENCRYPTION_KEYS`, `HASH_PEPPER`, `CRON_SECRET` |
+
+## Struktur
+
+```
+prisma/
+  schema.prisma            Model inti (PRD §16): 41 tabel
+  migrations/              Migrasi SQL (init + pengaman database)
+src/
+  auth.ts, auth.config.ts  Auth.js: login, sesi DB, lockout, 2FA
+  proxy.ts                 requestId + pengalihan cepat (bukan satu-satunya kontrol akses)
+  app/                     Halaman: beranda, auth, /dashboard, /admin, status 404/403/500
+  components/              UI (shadcn/ui), logo brand, form
+  lib/
+    auth/                  permission matrix, password, TOTP, token, rate limit, DAL sesi
+    crypto/                AES-256-GCM dengan versi kunci, HMAC
+    email/                 pengiriman + EmailLog, template React Email
+    observability/         logger, redaksi, opsi Sentry
+    api.ts, format.ts      konvensi API (PRD §22), format Rupiah & WIB
+public/brand/              Logo resmi dari design system Kedai Digi
+```
+
+## Keamanan yang sudah diterapkan
+
+- **Permission matrix** (PRD §6.4) di `src/lib/auth/permissions.ts`, diperiksa di server lewat DAL
+  (`requireStaff`, `requirePermission`). Maker-checker: pengaju tidak bisa menyetujui pengajuannya sendiri.
+- **2FA TOTP** wajib untuk ADMIN & SUPER_ADMIN, opsional untuk pelanggan. Secret terenkripsi AES-256-GCM,
+  kode anti-replay, 10 kode pemulihan sekali pakai (disimpan sebagai HMAC).
+- **Sesi** tercatat di tabel `Session`, bisa dicabut, sesi staff 12 jam vs pelanggan 30 hari.
+  Ganti password atau "keluar dari semua perangkat" membatalkan semua sesi.
+- **Lockout** 15 menit setelah 5 login gagal per akun (PRD §19.1); batas per IP dibuat lebih longgar (20)
+  agar pelanggan di balik CGNAT operator seluler tidak ikut terkunci.
+- **Password** Argon2id. Token verifikasi/reset hanya disimpan sebagai HMAC dan sekali pakai.
+- **Enkripsi** `encryptSecret(plaintext, context)`: AES-256-GCM, IV acak, AAD per record, rotasi kunci
+  lewat `ENCRYPTION_KEYS`.
+- **Database**: saldo tidak bisa negatif, ledger (`WalletTransaction`), `AuditLog`, dan `DeliveryAccessLog`
+  append-only (trigger), satu kredit per referensi (unique), RLS aktif di semua tabel agar tidak terbuka
+  lewat Supabase Data API. User tidak pernah di-hard-delete (dianonimkan), sesuai retensi data keuangan.
+- **Header**: CSP, HSTS, X-Frame-Options, Referrer-Policy, Permissions-Policy; area privat `noindex`.
+- **Log & Sentry**: password, token, secret, kredensial, kode voucher, dan envelope terenkripsi di-redact.
+
+## Database & migrasi
+
+Migrasi ada di `prisma/migrations` dan sudah diterapkan ke Supabase project `kedai-digi`.
+
+Di Vercel, koneksi database diisi oleh **integrasi Supabase–Vercel** (`POSTGRES_PRISMA_URL` untuk runtime,
+`POSTGRES_URL_NON_POOLING` untuk migrasi); `DATABASE_URL`/`DIRECT_URL` eksplisit tetap diutamakan bila diset.
+`vercel-build` (`scripts/vercel-build.sh`) menjalankan `prisma migrate deploy` **hanya di Production**.
+Preview memakai database production (keputusan 7 Des 2026), sehingga build Preview tidak pernah menjalankan
+migrasi. `prisma db push` tidak boleh dipakai di production. `APP_URL` boleh dikosongkan di Vercel; nilainya
+diambil dari URL deployment.
+
+## Branding
+
+Token warna, tipografi, radius, dan shadow di `src/app/globals.css` mengikuti design system **Kedai Digi**.
+Font Plus Jakarta Sans & JetBrains Mono di-host sendiri (`src/app/fonts`, lisensi OFL).
+Logo di `public/brand` identik dengan aset design system; jangan diubah warnanya atau diketik ulang.

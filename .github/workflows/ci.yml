@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  checks:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  database:
+    name: Migrations & schema drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kedai_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/kedai_ci
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/kedai_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:validate
+      - name: Apply migrations to a fresh database
+        run: pnpm db:migrate:deploy
+      - name: Fail if migrations and schema.prisma differ
+        run: pnpm db:drift
+      - name: Database guards (no negative balance, append-only ledger, no double credit)
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE uid uuid; wid uuid; txid uuid;
+          BEGIN
+            INSERT INTO "User"(email, "updatedAt") VALUES ('ci@example.invalid', now()) RETURNING id INTO uid;
+            INSERT INTO "Wallet"("userId", "updatedAt") VALUES (uid, now()) RETURNING id INTO wid;
+            INSERT INTO "WalletTransaction"("walletId", type, direction, amount, "balanceBefore", "balanceAfter", "referenceType", "referenceId")
+              VALUES (wid, 'DEPOSIT', 'CREDIT', 10000, 0, 10000, 'Deposit', 'd1') RETURNING id INTO txid;
+            BEGIN UPDATE "Wallet" SET balance = -1 WHERE id = wid; RAISE EXCEPTION 'negative balance allowed';
+            EXCEPTION WHEN check_violation THEN NULL; END;
+            BEGIN UPDATE "WalletTransaction" SET note = 'x' WHERE id = txid; RAISE EXCEPTION 'ledger update allowed';
+            EXCEPTION WHEN restrict_violation THEN NULL; END;
+            BEGIN DELETE FROM "WalletTransaction" WHERE id = txid; RAISE EXCEPTION 'ledger delete allowed';
+            EXCEPTION WHEN restrict_violation THEN NULL; END;
+            BEGIN
+              INSERT INTO "WalletTransaction"("walletId", type, direction, amount, "balanceBefore", "balanceAfter", "referenceType", "referenceId")
+                VALUES (wid, 'DEPOSIT', 'CREDIT', 10000, 10000, 20000, 'Deposit', 'd1');
+              RAISE EXCEPTION 'double credit allowed';
+            EXCEPTION WHEN unique_violation THEN NULL; END;
+          END $$;
+          SQL
