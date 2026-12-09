@@ -84,3 +84,9 @@ antrean, menu lipat di ponsel. Menu yang tidak boleh dibuka role disembunyikan (
 - **Panel QR bersama** (`QrisPayment`) dipakai halaman deposit dan halaman pesanan.
 - **Dashboard**: pita hijau "meja kasir" dengan motif tenda (saldo, isi cepat, hemat dari level) dan kartu langganan
   kertas di atasnya; "Beli lagi" dengan harga level; pesanan terbaru sebagai tiket (`.kd-tiket`).
+
+## Header publik & katalog
+
+- Header publik kini "tenda" hijau (logo reverse) dengan tepi bergerigi yang menggantung di atas konten, sama dengan
+  header akun pembeli. Di beranda menyatu dengan hero hijau. Pembeli login: chip saldo + tombol isi, avatar inisial.
+- Katalog: chip kategori berlogo merek (desktop membungkus, HP digeser tanpa scrollbar), urutan berupa pil.

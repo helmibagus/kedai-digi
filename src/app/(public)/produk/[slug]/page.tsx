@@ -235,7 +235,7 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
               </p>
             ) : null}
             <p className="text-caption text-muted-foreground">
-              Harga final, sudah termasuk biaya. Dibayar dengan saldo Kedai Digi (isi saldo via QRIS).
+              Harga final, sudah termasuk biaya. Bayar pakai saldo Kedai Digi atau QRIS langsung.
             </p>
             {/* Form GET biasa: halaman produk tetap statis; cek login, stok, dan saldo di /checkout. */}
             <form action={`/checkout/${product.slug}`} className="flex flex-col gap-3">
