@@ -32,10 +32,6 @@ export default function HomePage() {
       <SiteHeader />
       <main id="konten" className="flex-1">
         <section className="relative overflow-hidden bg-hijau-kedai text-putih">
-          <div
-            aria-hidden="true"
-            className="motif-tenda absolute inset-x-0 top-0 h-6 opacity-20 [--tenda-size:56px]"
-          />
           <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-12 sm:pb-20 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14">
             <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
               <h1 className="max-w-2xl text-[2.125rem] font-extrabold leading-[1.1] tracking-tight text-balance sm:text-display">

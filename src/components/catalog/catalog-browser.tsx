@@ -1,9 +1,10 @@
-import { PackageSearch } from "lucide-react";
+import { LayoutGrid, PackageSearch } from "lucide-react";
 import { presentProduct } from "@/server/catalog/present";
 import { TrackEvent } from "@/components/analytics/track-event";
 import Link from "next/link";
 import { Pagination } from "@/components/catalog/pagination";
 import { ProductGrid } from "@/components/catalog/product-card";
+import { ProductLogo } from "@/components/catalog/product-logo";
 import { SearchBar } from "@/components/catalog/search-bar";
 import { Button } from "@/components/ui/button";
 import { presentCategory } from "@/server/catalog/present";
@@ -54,10 +55,10 @@ export async function CatalogBrowser({
 
   const chip = (active: boolean) =>
     cn(
-      "inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-label",
+      "inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border py-1 pl-1.5 pr-3.5 text-label transition-colors",
       active
-        ? "border-primary bg-primary text-primary-foreground"
-        : "border-border bg-card hover:bg-secondary",
+        ? "border-hijau-kedai bg-hijau-kedai text-putih"
+        : "border-border bg-card hover:border-primary hover:text-primary",
     );
 
   return (
@@ -65,53 +66,80 @@ export async function CatalogBrowser({
       <SearchBar defaultValue={q} hidden={{ kategori: showCategoryFilter ? category : undefined }} />
 
       {showCategoryFilter && categories.length ? (
-        <nav aria-label="Filter kategori" className="-mx-4 overflow-x-auto px-4">
-          <ul className="flex gap-2">
+        <nav
+          aria-label="Filter kategori"
+          className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden"
+        >
+          <ul className="flex gap-2 lg:flex-wrap">
             <li>
               <Link
                 href={href({ kategori: "", hal: 1 })}
-                className={chip(!category)}
+                className={cn(chip(!category), "pl-3.5")}
                 aria-current={!category ? "true" : undefined}
               >
+                <LayoutGrid aria-hidden="true" className="size-4" />
                 Semua
               </Link>
             </li>
-            {categories.map((c) => (
-              <li key={c.slug}>
-                <Link
-                  href={href({ kategori: c.slug, hal: 1 })}
-                  className={chip(category === c.slug)}
-                  aria-current={category === c.slug ? "true" : undefined}
-                >
-                  {presentCategory(c.name)}
-                  <span className="ml-1.5 text-caption opacity-80">{c.productCount}</span>
-                </Link>
-              </li>
-            ))}
+            {categories.map((c) => {
+              const on = category === c.slug;
+              return (
+                <li key={c.slug}>
+                  <Link
+                    href={href({ kategori: c.slug, hal: 1 })}
+                    className={chip(on)}
+                    aria-current={on ? "true" : undefined}
+                  >
+                    <ProductLogo category={c.name} size="xs" className="shadow-none" />
+                    {presentCategory(c.name)}
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 text-caption tabular-nums",
+                        on ? "bg-putih/20" : "bg-secondary text-secondary-foreground",
+                      )}
+                    >
+                      {c.productCount}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </nav>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-label font-normal text-muted-foreground" aria-live="polite">
-          {result.total} produk{q ? ` untuk “${q}”` : ""}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-garis pt-5">
+        <p className="text-body text-muted-foreground" aria-live="polite">
+          <strong className="text-foreground tabular-nums">{result.total}</strong> produk
+          {q ? (
+            <>
+              {" "}
+              untuk <strong className="text-foreground">“{q}”</strong>
+            </>
+          ) : null}
         </p>
-        <nav aria-label="Urutkan" className="flex flex-wrap gap-1">
-          {SORTS.map((s) => (
-            <Link
-              key={s}
-              href={href({ urut: s, hal: 1 })}
-              aria-current={sort === s ? "true" : undefined}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-label",
-                sort === s
-                  ? "bg-secondary text-secondary-foreground"
-                  : "text-muted-foreground hover:bg-secondary",
-              )}
-            >
-              {SORT_LABELS[s]}
-            </Link>
-          ))}
+        <nav
+          aria-label="Urutkan"
+          className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+        >
+          <ul className="inline-flex gap-1 rounded-full bg-card p-1 shadow-kartu ring-1 ring-border">
+            {SORTS.map((s) => (
+              <li key={s} className="shrink-0">
+                <Link
+                  href={href({ urut: s, hal: 1 })}
+                  aria-current={sort === s ? "true" : undefined}
+                  className={cn(
+                    "inline-flex min-h-9 items-center whitespace-nowrap rounded-full px-3.5 text-label transition-colors",
+                    sort === s
+                      ? "bg-hijau-kedai text-putih"
+                      : "text-muted-foreground hover:bg-secondary hover:text-hijau-kedai",
+                  )}
+                >
+                  {SORT_LABELS[s]}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </nav>
       </div>
 
@@ -137,7 +165,7 @@ export async function CatalogBrowser({
           <p className="text-h3">{q ? "Produk tidak ditemukan" : "Belum ada produk di sini"}</p>
           <p className="max-w-md text-body text-muted-foreground">
             {q
-              ? "Coba kata kunci lain, misalnya nama aplikasi atau game."
+              ? "Coba kata kunci lain, misalnya Gmail, Telegram, atau Instagram."
               : "Katalog sedang disiapkan. Cek lagi sebentar lagi, ya."}
           </p>
           {q || category ? (

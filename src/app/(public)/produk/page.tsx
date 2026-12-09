@@ -11,7 +11,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/produk">): 
   return {
     title: "Semua produk digital",
     description:
-      "Top up game, voucher, langganan streaming, dan layanan digital lainnya. Harga final, bayar pakai QRIS.",
+      "Akun media sosial, email, dan layanan digital dengan harga final. Bayar pakai saldo atau QRIS.",
     alternates: { canonical: "/produk" },
     // Variasi hasil pencarian/filter tidak diindeks agar tidak jadi konten duplikat (PRD 17).
     robots: filtered ? { index: false, follow: true } : undefined,
@@ -21,9 +21,15 @@ export async function generateMetadata({ searchParams }: PageProps<"/produk">): 
 export default function CatalogPage({ searchParams }: PageProps<"/produk">) {
   return (
     <Storefront>
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
-        <Breadcrumbs items={[{ href: "/", label: "Beranda" }, { label: "Produk" }]} path="/produk" />
-        <h1 className="text-h1">Semua produk</h1>
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pb-10 pt-10">
+        <div className="flex flex-col gap-2">
+          <Breadcrumbs items={[{ href: "/", label: "Beranda" }, { label: "Produk" }]} path="/produk" />
+          <h1 className="text-h1">Semua produk</h1>
+          <p className="max-w-2xl text-body text-muted-foreground">
+            Akun media sosial, email, dan layanan digital dengan harga final. Bayar pakai saldo atau QRIS,
+            data akun langsung muncul di halaman pesanan.
+          </p>
+        </div>
         <Suspense fallback={<ProductGridSkeleton />}>
           <CatalogResults searchParams={searchParams} />
         </Suspense>
