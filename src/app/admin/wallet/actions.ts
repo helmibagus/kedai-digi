@@ -12,6 +12,8 @@ import {
   AdjustmentError,
   approveAdjustment,
   cancelAdjustment,
+  creditDepositManually,
+  ManualCreditError,
   rejectAdjustment,
   requestAdjustment,
   setWalletFrozen,
@@ -185,4 +187,33 @@ export async function markDepositReviewedAction(formData: FormData) {
     });
   });
   redirect("/admin/deposits?pesan=ditinjau");
+}
+
+const manualCreditSchema = z.object({
+  id: uuid,
+  note: z.string().trim().min(5).max(300),
+});
+
+/**
+ * Kreditkan deposit kedaluwarsa/gagal/dibatalkan yang ternyata sudah dibayar, setelah
+ * admin mencocokkan mutasi di aplikasi merchant. Wajib catatan + re-authentication.
+ */
+export async function creditDepositManuallyAction(formData: FormData) {
+  const user = await requirePermissionOrThrow("deposits.review");
+  const parsed = manualCreditSchema.safeParse({ id: formData.get("id"), note: formData.get("note") });
+  if (!parsed.success) redirect("/admin/deposits?pesan=catatan-kredit");
+  const r = await verifyReauthentication(user.id, {
+    password: String(formData.get("password") ?? ""),
+    code: String(formData.get("code") ?? "").trim() || undefined,
+  });
+  if (!r.ok)
+    redirect(`/admin/deposits?pesan=${r.reason === "rate_limited" ? "reauth-limit" : "reauth-gagal"}`);
+  try {
+    await creditDepositManually(parsed.data.id, { actorId: user.id, note: parsed.data.note });
+  } catch (error) {
+    if (error instanceof ManualCreditError) redirect("/admin/deposits?pesan=kredit-ditolak");
+    log.error({ err: error }, "kredit manual deposit gagal");
+    redirect("/admin/deposits?pesan=kredit-gagal");
+  }
+  redirect("/admin/deposits?pesan=dikreditkan");
 }

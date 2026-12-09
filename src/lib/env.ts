@@ -46,6 +46,11 @@ const schema = z.object({
   HSTOCKPLUS_API_KEY: z.string().min(8).optional(),
   HSTOCKPLUS_BASE_URL: z.url().optional(),
 
+  /** QRISGate (https://qrisgate.web.id/docs). Keduanya wajib agar deposit QRIS aktif. */
+  QRISGATE_API_KEY: z.string().min(8).optional(),
+  QRISGATE_WEBHOOK_SECRET: z.string().min(8).optional(),
+  QRISGATE_BASE_URL: z.url().optional(),
+
   SENTRY_DSN: z.string().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 });

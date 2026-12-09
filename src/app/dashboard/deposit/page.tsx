@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireUser } from "@/lib/auth/session";
 import { formatRupiah } from "@/lib/format";
+import { getPaymentAdapter } from "@/lib/payment/registry";
 import { DEPOSIT_PRESETS, getPaymentConfig } from "@/lib/wallet/config";
 import { createDepositAction } from "./actions";
 
@@ -27,6 +28,7 @@ async function DepositContent({ searchParams }: Pick<PageProps<"/dashboard/depos
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const error = one(sp.galat)?.slice(0, 120);
   const notice = one(sp.pesan);
+  const available = config.qrisEnabled && getPaymentAdapter() !== null;
   const presets = DEPOSIT_PRESETS.filter((p) => p >= config.minDeposit && p <= config.maxDeposit);
 
   return (
@@ -39,7 +41,7 @@ async function DepositContent({ searchParams }: Pick<PageProps<"/dashboard/depos
         </p>
       </div>
 
-      {!config.qrisEnabled || notice === "belum-tersedia" ? (
+      {!available || notice === "belum-tersedia" ? (
         <Alert variant="warning" role="status">
           Deposit QRIS segera hadir. Kami sedang menyiapkan payment gateway; halaman ini akan aktif begitu
           siap.
@@ -67,7 +69,7 @@ async function DepositContent({ searchParams }: Pick<PageProps<"/dashboard/depos
                   type="radio"
                   name="preset"
                   value={p.toString()}
-                  defaultChecked={i === 1}
+                  defaultChecked={i === 2}
                   className="sr-only"
                 />
                 {formatRupiah(p)}
@@ -81,11 +83,12 @@ async function DepositContent({ searchParams }: Pick<PageProps<"/dashboard/depos
           </label>
           <Input id="custom" name="custom" inputMode="numeric" placeholder="mis. 75000" maxLength={12} />
           <span className="text-caption text-muted-foreground">
-            Minimal {formatRupiah(config.minDeposit)}, maksimal {formatRupiah(config.maxDeposit)}. Pembayaran
-            berlaku {config.expirationMinutes} menit.
+            Minimal {formatRupiah(config.minDeposit)}, maksimal {formatRupiah(config.maxDeposit)} per
+            transaksi dan {formatRupiah(config.dailyMaxPerUser)} per hari. Ada kode unik beberapa rupiah yang
+            ikut masuk ke saldo.
           </span>
         </div>
-        <Button type="submit" size="lg" disabled={!config.qrisEnabled}>
+        <Button type="submit" size="lg" disabled={!available}>
           <QrCode aria-hidden="true" /> Bayar dengan QRIS
         </Button>
       </form>

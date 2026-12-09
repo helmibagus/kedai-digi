@@ -10,6 +10,7 @@ const NAV = [
   { href: "/admin/kategori", label: "Kategori & harga" },
   { href: "/admin/wallet", label: "Wallet" },
   { href: "/admin/deposits", label: "Deposit" },
+  { href: "/admin/pembayaran", label: "Pembayaran" },
   { href: "/admin/security", label: "Keamanan" },
 ];
 

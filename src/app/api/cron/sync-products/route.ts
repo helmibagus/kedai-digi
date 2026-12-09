@@ -5,7 +5,9 @@ import { latestFxRate } from "@/lib/catalog/settings";
 import { SyncInProgressError, syncCatalog } from "@/lib/catalog/sync";
 import { safeEqual } from "@/lib/crypto/hash";
 import { env } from "@/lib/env";
+import { runJob } from "@/lib/jobs";
 import { getLogger } from "@/lib/observability/logger";
+import { expireStaleDeposits } from "@/lib/payment/deposits";
 import { getSupplierAdapter } from "@/lib/supplier/registry";
 import { reconcileWallets } from "@/lib/wallet/reconcile";
 
@@ -36,10 +38,20 @@ export async function GET(request: Request) {
       log.error({ err: error }, "rekonsiliasi wallet gagal");
       return { error: "rekonsiliasi gagal" };
     });
+  // Pembayaran yang lewat batas waktu → EXPIRED. Halaman deposit juga melakukannya per
+  // pelanggan saat dibuka; cron ini membersihkan sisanya (paket Hobby: cron harian).
+  const payments = await runJob(
+    "payments-expire",
+    async () => {
+      const r = await expireStaleDeposits();
+      return { ...r, itemCount: r.expired + r.failed };
+    },
+    { requestId },
+  );
   // Perbarui kurs dulu (bila mode otomatis), agar harga dihitung dengan kurs hari ini.
   const fx = await refreshUsdRate();
   const adapter = getSupplierAdapter({ requestId });
-  if (!adapter) return json({ data: { skipped: "supplier belum dikonfigurasi" } });
+  if (!adapter) return json({ data: { skipped: "supplier belum dikonfigurasi", payments } });
   if (adapter.currency !== "IDR" && !(await latestFxRate(adapter.currency))) {
     log.warn({ currency: adapter.currency }, "kurs belum diisi, sinkronisasi dilewati");
     return json({ data: { skipped: `kurs ${adapter.currency}→IDR belum diisi` } });
@@ -48,7 +60,7 @@ export async function GET(request: Request) {
   try {
     const summary = await syncCatalog(adapter, { timeBudgetMs: 50_000, requestId });
     revalidateCatalog({ immediate: false });
-    return json({ data: { ...summary, fx: fx.message, reconcile } });
+    return json({ data: { ...summary, fx: fx.message, reconcile, payments } });
   } catch (error) {
     if (error instanceof SyncInProgressError) return json({ data: { skipped: error.message } });
     log.error({ err: error }, "sinkronisasi terjadwal gagal");

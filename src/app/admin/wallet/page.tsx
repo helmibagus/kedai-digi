@@ -2,6 +2,7 @@ import { Scale, Search, Snowflake } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
+import { ReauthFields } from "@/components/admin/reauth-fields";
 import { Pagination } from "@/components/catalog/pagination";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -60,39 +61,6 @@ export default function AdminWalletPage({ searchParams }: PageProps<"/admin/wall
     <Suspense fallback={<PageSkeleton />}>
       <AdminWallet searchParams={searchParams} />
     </Suspense>
-  );
-}
-
-function ReauthFields({ id }: { id: string }) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`pw-${id}`} className="text-caption text-muted-foreground">
-          Password kamu
-        </label>
-        <Input
-          id={`pw-${id}`}
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          className="w-44"
-        />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`code-${id}`} className="text-caption text-muted-foreground">
-          Kode 2FA
-        </label>
-        <Input
-          id={`code-${id}`}
-          name="code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={10}
-          className="w-28"
-        />
-      </div>
-    </div>
   );
 }
 
