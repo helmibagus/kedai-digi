@@ -1,10 +1,11 @@
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Pill } from "@/components/admin/pill";
+import { AdminHeader } from "@/components/admin/ui";
 import { requirePermission } from "@/server/auth/session";
 import { formatDateTimeWib, formatRupiah } from "@/shared/format";
 import { getHypercareSnapshot } from "@/server/ops/hypercare";
@@ -87,25 +88,45 @@ async function Hypercare() {
       value: String(errorTotal),
       ok: errorTotal === 0,
       href: "/admin/log",
-      detail: integrationErrors.map((g) => `${g.service}: ${g.count}`).join(" · ") || undefined,
+      detail: integrationErrors.map((g) => `${g.service}: ${g.count}`).join(", ") || undefined,
     },
   ];
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-h1">Hypercare</h1>
-          <Badge variant="outline">{launch.mode === "invite" ? "Soft launch (undangan)" : "Publik"}</Badge>
-        </div>
-        <p className="text-body text-muted-foreground">
-          {day
-            ? `Hari ke-${Math.min(day, HYPERCARE_DAYS)} dari ${HYPERCARE_DAYS}.`
-            : "Hypercare belum dimulai. Mulai dari Admin → Pengaturan → Soft launch."}{" "}
-          Pelanggan {customers}
-          {launch.mode === "invite" ? ` dari kuota ${launch.maxCustomers}` : ""}.
-        </p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <AdminHeader
+        title="Hypercare"
+        meta={
+          <Pill tone={launch.mode === "invite" ? "wait" : "ok"}>
+            {launch.mode === "invite" ? "Soft launch (undangan)" : "Publik"}
+          </Pill>
+        }
+        description={
+          <>
+            {day
+              ? `Hari ke-${Math.min(day, HYPERCARE_DAYS)} dari ${HYPERCARE_DAYS}.`
+              : "Hypercare belum dimulai. Mulai dari Admin → Pengaturan → Soft launch."}{" "}
+            Pelanggan {customers}
+            {launch.mode === "invite" ? ` dari kuota ${launch.maxCustomers}` : ""}.
+          </>
+        }
+      />
+      {day ? (
+        <ol
+          aria-label={`Hari ke-${Math.min(day, HYPERCARE_DAYS)} dari ${HYPERCARE_DAYS}`}
+          className="flex gap-1"
+        >
+          {Array.from({ length: HYPERCARE_DAYS }, (_, i) => (
+            <li
+              key={i}
+              className={cn(
+                "h-2.5 flex-1 rounded-full",
+                i + 1 < day ? "bg-hijau-kedai" : i + 1 === day ? "bg-kunyit" : "bg-garis",
+              )}
+            />
+          ))}
+        </ol>
+      ) : null}
 
       {decision.ready ? (
         <Alert variant="success">
@@ -127,22 +148,37 @@ async function Hypercare() {
         <h2 id="cek" className="text-h3">
           Cek harian
         </h2>
-        <ul className="flex flex-col gap-2">
+        <ul className="overflow-hidden rounded-xl border border-garis bg-card">
           {checks.map((c) => (
-            <li key={c.label}>
+            <li key={c.label} className="border-b border-garis last:border-b-0">
               <Link
                 href={c.href}
                 className={cn(
-                  "flex items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 hover:bg-secondary/50",
-                  c.ok ? "border-border" : "border-warning/60",
+                  "flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-hijau-muda/40 sm:px-5",
+                  !c.ok && "bg-kunyit-muda/50",
                 )}
               >
-                <span className="flex flex-col">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "grid size-7 shrink-0 place-items-center rounded-full",
+                    c.ok ? "bg-hijau-muda text-hijau-kedai" : "bg-kunyit text-tinta",
+                  )}
+                >
+                  {c.ok ? (
+                    <Check className="size-4" strokeWidth={3} />
+                  ) : (
+                    <span className="text-label font-bold">!</span>
+                  )}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-body">{c.label}</span>
                   {c.detail ? <span className="text-caption text-muted-foreground">{c.detail}</span> : null}
                 </span>
                 <span className="flex items-center gap-2">
-                  <span className={cn("text-h3 tabular-nums", c.ok ? "text-success" : "text-warning")}>
+                  <span
+                    className={cn("text-h3 font-bold tabular-nums", c.ok ? "text-success" : "text-warning")}
+                  >
                     {c.value}
                   </span>
                   <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
@@ -157,7 +193,7 @@ async function Hypercare() {
         <h2 id="aktivitas" className="text-h3">
           24 jam terakhir
         </h2>
-        <dl className="grid gap-3 sm:grid-cols-3">
+        <dl className="grid gap-px overflow-hidden rounded-xl border border-garis bg-garis sm:grid-cols-3">
           <Stat label="Pelanggan baru" value={String(newCustomers)} />
           <Stat label="Pesanan" value={String(orders24.count)} hint={formatRupiah(orders24.amount)} />
           <Stat
@@ -178,9 +214,9 @@ async function Hypercare() {
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-lg border border-border bg-card px-4 py-3">
+    <div className="bg-card px-5 py-4">
       <dt className="text-caption text-muted-foreground">{label}</dt>
-      <dd className="text-h3 tabular-nums">{value}</dd>
+      <dd className="text-h3 font-bold tabular-nums">{value}</dd>
       {hint ? <dd className="text-caption text-muted-foreground">{hint}</dd> : null}
     </div>
   );

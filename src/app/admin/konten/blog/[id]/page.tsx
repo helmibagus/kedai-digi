@@ -6,6 +6,8 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { PostEditor } from "@/components/admin/post-editor";
+import { Pill } from "@/components/admin/pill";
+import { AdminHeader } from "@/components/admin/ui";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { requirePermission } from "@/server/auth/session";
@@ -46,21 +48,26 @@ async function EditPost({ params, searchParams }: PageProps<"/admin/konten/blog/
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <Link href="/admin/konten" className="text-caption text-muted-foreground hover:underline">
-            ← Konten
-          </Link>
-          <h1 className="text-h1">{isNew ? "Artikel baru" : "Edit artikel"}</h1>
-        </div>
-        {live && post ? (
-          <Button asChild variant="outline">
-            <Link href={`/blog/${post.slug}`} target="_blank">
-              Lihat di situs
-            </Link>
-          </Button>
-        ) : null}
-      </div>
+      <AdminHeader
+        back={{ href: "/admin/konten", label: "Semua artikel" }}
+        title={isNew ? "Artikel baru" : "Edit artikel"}
+        meta={
+          post ? (
+            <Pill tone={post.status === "DRAFT" ? "wait" : "ok"}>
+              {post.status === "DRAFT" ? "Draf" : live ? "Tayang" : "Terjadwal"}
+            </Pill>
+          ) : null
+        }
+        actions={
+          live && post ? (
+            <Button asChild variant="outline">
+              <Link href={`/blog/${post.slug}`} target="_blank">
+                Lihat di situs
+              </Link>
+            </Button>
+          ) : null
+        }
+      />
       {one(sp.pesan) === "disimpan" ? <Alert variant="success">Artikel disimpan.</Alert> : null}
       {one(sp.galat) ? <Alert variant="warning">{one(sp.galat)!.slice(0, 200)}</Alert> : null}
       <PostEditor

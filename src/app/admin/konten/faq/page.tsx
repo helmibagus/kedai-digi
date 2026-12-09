@@ -1,8 +1,11 @@
+import { ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import { listAllFaq } from "@/server/content/admin";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
+import { Pill } from "@/components/admin/pill";
+import { AdminHeader, AdminTabs } from "@/components/admin/ui";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,16 +36,23 @@ async function FaqAdmin({ searchParams }: Pick<PageProps<"/admin/konten/faq">, "
   const items = await listAllFaq();
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <Link href="/admin/konten" className="text-caption text-muted-foreground hover:underline">
-          ← Konten
-        </Link>
-        <h1 className="text-h1">FAQ</h1>
-        <p className="text-body text-muted-foreground">
-          FAQ yang tayang muncul di /faq beserta structured data FAQPage. Urutan kecil tampil lebih dulu.
-        </p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <AdminHeader
+        title="Konten"
+        description="FAQ yang tayang muncul di /faq beserta structured data FAQPage. Urutan kecil tampil lebih dulu."
+        actions={
+          <Button asChild variant="outline">
+            <Link href="#faq-baru">Tambah FAQ</Link>
+          </Button>
+        }
+      />
+      <AdminTabs
+        label="Jenis konten"
+        items={[
+          { href: "/admin/konten", label: "Blog", active: false },
+          { href: "/admin/konten/faq", label: "FAQ", active: true, count: items.length },
+        ]}
+      />
       {one(sp.pesan) && NOTICE[one(sp.pesan)!] ? (
         <Alert variant="success">{NOTICE[one(sp.pesan)!]}</Alert>
       ) : null}
@@ -51,7 +61,7 @@ async function FaqAdmin({ searchParams }: Pick<PageProps<"/admin/konten/faq">, "
       {items.length === 0 ? (
         <form
           action={seedFaqAction}
-          className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-border bg-card p-4"
+          className="flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-garis bg-card/60 px-6 py-10 text-center"
         >
           <p className="text-body">Belum ada FAQ. Mulai dari 10 FAQ contoh yang sesuai kebijakan toko?</p>
           <Button type="submit" variant="outline">
@@ -60,14 +70,39 @@ async function FaqAdmin({ searchParams }: Pick<PageProps<"/admin/konten/faq">, "
         </form>
       ) : null}
 
-      <ul className="flex flex-col gap-3">
-        {items.map((f) => (
-          <li key={f.id}>
-            <FaqForm item={f} />
-          </li>
-        ))}
-      </ul>
-      <section className="flex flex-col gap-2">
+      {items.length ? (
+        <ul className="overflow-hidden rounded-xl border border-garis bg-card">
+          {items.map((f) => (
+            <li key={f.id} className="border-b border-garis last:border-b-0">
+              <details className="kd-accordion group">
+                <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 hover:bg-hijau-muda/40 [&::-webkit-details-marker]:hidden">
+                  <span className="w-8 shrink-0 text-caption text-muted-foreground tabular-nums">
+                    {f.sortOrder}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-label font-semibold">{f.question}</span>
+                    {f.group ? <span className="text-caption text-muted-foreground">{f.group}</span> : null}
+                  </span>
+                  <Pill tone={f.status === "PUBLISHED" ? "ok" : "wait"}>
+                    {f.status === "PUBLISHED" ? "Tayang" : "Draf"}
+                  </Pill>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <div className="border-t border-dashed border-garis bg-krem/40 px-5 py-4">
+                  <FaqForm item={f} />
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <section
+        id="faq-baru"
+        className="flex scroll-mt-8 flex-col gap-3 rounded-xl border border-garis bg-card p-5"
+      >
         <h2 className="text-h3">Tambah FAQ</h2>
         <FaqForm />
       </section>
@@ -89,7 +124,7 @@ function FaqForm({
 }) {
   const key = item?.id ?? "baru";
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
+    <div className="flex flex-col gap-2">
       <form action={saveFaqAction} className="flex flex-col gap-2">
         {item ? <input type="hidden" name="id" value={item.id} /> : null}
         <Input
@@ -110,7 +145,7 @@ function FaqForm({
           defaultValue={item?.answer}
           placeholder="Jawaban"
           aria-label="Jawaban"
-          className="rounded-md border border-input bg-background px-3 py-2 text-body"
+          className="rounded-lg border border-input bg-card px-3 py-2 text-body"
         />
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1 text-caption text-muted-foreground" htmlFor={`g-${key}`}>
@@ -139,15 +174,13 @@ function FaqForm({
               id={`s-${key}`}
               name="status"
               defaultValue={item?.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT"}
-              className="h-11 rounded-md border border-input bg-background px-2 text-body text-foreground"
+              className="h-11 rounded-lg border border-input bg-card px-2 text-body text-foreground"
             >
               <option value="DRAFT">Draf</option>
               <option value="PUBLISHED">Tayang</option>
             </select>
           </label>
-          <Button type="submit" size="sm">
-            {item ? "Simpan" : "Tambah"}
-          </Button>
+          <Button type="submit">{item ? "Simpan" : "Tambah"}</Button>
         </div>
       </form>
       {item ? (

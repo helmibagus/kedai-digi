@@ -18,8 +18,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AdminHeader } from "@/components/admin/ui";
 import { addDays, sumSales } from "@/server/admin/metrics";
 import { getAdminOverview } from "@/server/admin/overview";
 import {
@@ -184,229 +183,254 @@ async function AdminContent() {
     return { day, net: row?.net ?? 0n, orders: row?.orders ?? 0 };
   });
 
-  return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-h1">
-            {greeting}
-            {user.name ? `, ${user.name.split(" ")[0]}` : ""}
-          </h1>
-          <Badge variant="outline">{ROLE_LABELS[user.role]}</Badge>
-        </div>
-        <ul className="flex flex-wrap gap-2 text-caption" aria-label="Status sistem">
-          <StatusPill
-            ok={qrisLive}
-            label={qrisLive ? "Deposit QRIS aktif" : "Deposit QRIS nonaktif"}
-            href="/admin/pembayaran"
-          />
-          <StatusPill
-            ok={!maintenance.enabled}
-            label={maintenance.enabled ? "Maintenance aktif" : "Toko buka"}
-            href="/admin/pengaturan"
-          />
-          {balance !== null ? (
-            <StatusPill ok label={`Saldo HStockPlus ${balance}`} href="/admin/produk" />
-          ) : null}
-        </ul>
-      </header>
+  const todayLabel = new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date());
 
-      <section aria-labelledby="tindakan" className="flex flex-col gap-3">
-        <h2 id="tindakan" className="text-h3">
-          Perlu tindakan sekarang
-        </h2>
+  return (
+    <div className="flex flex-col gap-9">
+      <AdminHeader
+        title={`${greeting}${user.name ? `, ${user.name.split(" ")[0]}` : ""}`}
+        description={`${todayLabel}. Masuk sebagai ${ROLE_LABELS[user.role]}.`}
+        meta={
+          <ul className="flex flex-wrap gap-2 text-caption" aria-label="Status sistem">
+            <StatusPill
+              ok={qrisLive}
+              label={qrisLive ? "Deposit QRIS aktif" : "Deposit QRIS nonaktif"}
+              href="/admin/pembayaran"
+            />
+            <StatusPill
+              ok={!maintenance.enabled}
+              label={maintenance.enabled ? "Maintenance aktif" : "Toko buka"}
+              href="/admin/pengaturan"
+            />
+            {balance !== null ? (
+              <StatusPill ok label={`Saldo HStockPlus ${balance}`} href="/admin/produk" />
+            ) : null}
+          </ul>
+        }
+      />
+
+      <section aria-labelledby="tindakan" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="tindakan" className="text-h3">
+            Perlu tindakan sekarang
+          </h2>
+          {active.length ? (
+            <p className="text-caption text-muted-foreground">
+              {active.reduce((n, q) => n + q.count, 0)} item di {active.length} antrean
+            </p>
+          ) : null}
+        </div>
         {active.length ? (
           <ul className="grid gap-3 md:grid-cols-2">
             {active.map((q) => (
-              <li key={q.label}>
+              <li key={q.label} className="kd-tiket-bayang">
                 <Link
                   href={q.href}
-                  className={cn(
-                    "group flex h-full items-start gap-4 rounded-lg border bg-card p-4 transition duration-150 hover:-translate-y-0.5 hover:shadow-angkat focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0",
-                    q.urgent ? "border-kunyit/70" : "border-border",
-                  )}
+                  className="kd-tiket group flex h-full bg-card focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <span
                     className={cn(
-                      "grid size-11 shrink-0 place-items-center rounded-md",
-                      q.urgent ? "bg-kunyit-muda text-warning" : "bg-secondary text-primary",
+                      "flex w-[4.5rem] shrink-0 flex-col items-center justify-center gap-1 border-r-2 border-dashed border-garis",
+                      q.urgent ? "bg-kunyit text-tinta" : "bg-hijau-muda text-hijau-kedai",
                     )}
                   >
-                    <q.icon aria-hidden="true" className="size-5" />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="text-label">{q.label}</span>
-                      <span className="text-h2 tabular-nums">{q.count > 999 ? "999+" : q.count}</span>
+                    <q.icon aria-hidden="true" className="size-4 opacity-70" />
+                    <span className="text-h2 leading-none font-bold tabular-nums">
+                      {q.count > 999 ? "999+" : q.count}
                     </span>
-                    <span className="text-caption text-muted-foreground">{q.todo}</span>
-                    <span className="mt-1 inline-flex items-center gap-1 text-caption font-semibold text-primary">
-                      Buka{" "}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-3.5">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-label font-semibold">{q.label}</span>
                       <ChevronRight
                         aria-hidden="true"
-                        className="size-4 transition-transform group-hover:translate-x-0.5"
+                        className="size-4 shrink-0 text-hijau-kedai transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
                       />
                     </span>
+                    <span className="text-caption text-muted-foreground">{q.todo}</span>
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="flex items-center gap-3 rounded-lg border border-border bg-card p-4 text-body">
-            <span className="grid size-10 place-items-center rounded-full bg-secondary text-primary">
-              <Check aria-hidden="true" className="size-5" />
+          <p className="flex items-center gap-3 rounded-xl border border-garis bg-card p-4 text-body">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hijau-kedai text-kunyit">
+              <Check aria-hidden="true" className="size-5" strokeWidth={3} />
             </span>
             Semua beres. Tidak ada antrean yang perlu ditindaklanjuti.
           </p>
         )}
         {idle.length ? (
-          <p className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
-            Kosong:
+          <ul
+            className="flex flex-wrap gap-x-4 gap-y-1.5 text-caption text-muted-foreground"
+            aria-label="Antrean kosong"
+          >
             {idle.map((q) => (
-              <Link
-                key={q.label}
-                href={q.href}
-                className="rounded-full border border-border bg-card px-2.5 py-1 hover:text-foreground"
-              >
-                {q.label}
-              </Link>
+              <li key={q.label}>
+                <Link href={q.href} className="inline-flex items-center gap-1.5 hover:text-foreground">
+                  <Check aria-hidden="true" className="size-3.5 text-hijau-daun" strokeWidth={3} />
+                  {q.label}
+                </Link>
+              </li>
             ))}
-          </p>
+          </ul>
         ) : null}
       </section>
 
-      <section aria-labelledby="angka" className="flex flex-col gap-3">
+      <section aria-labelledby="angka" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="angka" className="text-h3">
             30 hari terakhir
           </h2>
           {finance ? (
-            <Link href="/admin/laporan" className="text-caption font-semibold text-primary hover:underline">
-              Laporan lengkap
+            <Link
+              href="/admin/laporan"
+              className="text-caption font-semibold text-hijau-kedai hover:underline"
+            >
+              Buka laporan lengkap
             </Link>
           ) : null}
         </div>
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid overflow-hidden rounded-xl border border-garis bg-card lg:grid-cols-[1fr_20rem]">
           {finance ? (
-            <>
-              <Stat
-                icon={TrendingUp}
-                label="Penjualan bersih"
-                value={formatRupiah(total.net)}
-                hint={`Hari ini ${formatRupiah(todaySales?.net ?? 0n)}`}
-              />
-              <Stat
-                icon={PiggyBank}
-                label="Laba kotor"
-                value={formatRupiah(total.profit)}
-                hint={`Modal ${formatRupiah(total.cost)} · refund ${formatRupiah(total.refunded)}`}
-              />
-              <Stat
+            <div className="flex min-w-0 flex-col gap-5 p-5 sm:p-6">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="flex items-center gap-2 text-label text-muted-foreground">
+                    <TrendingUp aria-hidden="true" className="size-4 text-hijau-kedai" /> Penjualan bersih
+                  </p>
+                  <p className="text-display leading-none font-bold tracking-tight tabular-nums">
+                    {formatRupiah(total.net)}
+                  </p>
+                </div>
+                <p className="rounded-lg bg-kunyit-muda px-3 py-1.5 text-caption text-tinta">
+                  Hari ini <strong className="tabular-nums">{formatRupiah(todaySales?.net ?? 0n)}</strong>
+                </p>
+              </div>
+              {max === 0n ? (
+                <p className="rounded-lg bg-krem px-4 py-10 text-center text-body text-muted-foreground">
+                  Belum ada penjualan dalam 30 hari terakhir. Grafik muncul setelah pesanan pertama.
+                </p>
+              ) : (
+                <ol
+                  className="flex min-h-40 flex-1 items-end gap-[3px] border-b border-garis bg-[repeating-linear-gradient(to_top,var(--kd-garis)_0_1px,transparent_1px_25%)]"
+                  aria-hidden="true"
+                >
+                  {days.map((d) => {
+                    const pct = max > 0n ? Number((d.net * 1000n) / max) / 10 : 0;
+                    return (
+                      <li key={d.day} className="group relative flex h-full flex-1 items-end">
+                        <span
+                          className={cn(
+                            "block w-full rounded-t-[3px] transition-colors",
+                            d.day === today
+                              ? "bg-kunyit"
+                              : d.net > 0n
+                                ? "bg-hijau-kedai/85 group-hover:bg-hijau-kedai"
+                                : "bg-garis",
+                          )}
+                          style={{ height: `${Math.max(pct, d.net > 0n ? 3 : 1.5)}%` }}
+                        />
+                        <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-tinta px-2 py-1 text-caption text-putih group-hover:block">
+                          {d.day.slice(5)}: {formatRupiah(d.net)}, {d.orders} pesanan
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              <div className="-mt-3 flex justify-between text-caption text-muted-foreground">
+                <span>{addDays(today, -29)}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block size-2 rounded-sm bg-kunyit" aria-hidden="true" /> {today}{" "}
+                  (WIB)
+                </span>
+              </div>
+              <details className="kd-accordion">
+                <summary className="cursor-pointer text-caption font-medium text-hijau-kedai">
+                  Lihat angka per hari (tertinggi {formatRupiah(max)})
+                </summary>
+                <div className="mt-3 max-h-64 overflow-auto rounded-lg border border-garis">
+                  <table className="kd-tabel tabular-nums">
+                    <thead>
+                      <tr>
+                        <th>Tanggal</th>
+                        <th className="text-right">Pesanan</th>
+                        <th className="text-right">Penjualan bersih</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...days].reverse().map((d) => (
+                        <tr key={d.day}>
+                          <td>{d.day}</td>
+                          <td className="text-right">{d.orders}</td>
+                          <td className="text-right">{formatRupiah(d.net)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </div>
+          ) : null}
+          <dl
+            className={cn(
+              "grid grid-cols-2 gap-px bg-garis lg:grid-cols-1 [&>div:last-child]:col-span-2 lg:[&>div:last-child]:col-span-1",
+              finance ? "border-t border-garis lg:border-t-0 lg:border-l" : "lg:col-span-2",
+            )}
+          >
+            {finance ? (
+              <>
+                <Ledger
+                  icon={PiggyBank}
+                  label="Laba kotor"
+                  value={formatRupiah(total.profit)}
+                  hint={`Modal ${formatRupiah(total.cost)}, refund ${formatRupiah(total.refunded)}`}
+                />
+                <Ledger
+                  icon={ReceiptText}
+                  label="Pesanan"
+                  value={String(total.orders)}
+                  hint={`${failedOrders} gagal (sudah direfund)`}
+                />
+                <Ledger
+                  icon={ArrowDownToLine}
+                  label="Deposit masuk"
+                  value={formatRupiah(deposits30?.amount ?? 0n)}
+                  hint={`${deposits30?.count ?? 0} transaksi, ${waitingDeposits} menunggu bayar`}
+                />
+                <Ledger
+                  icon={Wallet}
+                  label="Saldo pelanggan"
+                  value={formatRupiah(liabilities ?? 0n)}
+                  hint="Kewajiban: saldo yang belum dibelanjakan"
+                />
+              </>
+            ) : (
+              <Ledger
                 icon={ReceiptText}
-                label="Pesanan"
-                value={String(total.orders)}
-                hint={`${failedOrders} gagal (sudah direfund)`}
+                label="Pesanan gagal"
+                value={String(failedOrders)}
+                hint="30 hari terakhir"
               />
-              <Stat
-                icon={ArrowDownToLine}
-                label="Deposit masuk"
-                value={formatRupiah(deposits30?.amount ?? 0n)}
-                hint={`${deposits30?.count ?? 0} transaksi · ${waitingDeposits} menunggu bayar`}
-              />
-              <Stat
-                icon={Wallet}
-                label="Saldo pelanggan"
-                value={formatRupiah(liabilities ?? 0n)}
-                hint="Kewajiban: saldo yang belum dibelanjakan"
-              />
-            </>
-          ) : (
-            <Stat
-              icon={ReceiptText}
-              label="Pesanan gagal"
-              value={String(failedOrders)}
-              hint="30 hari terakhir"
-            />
-          )}
-          <Stat icon={Users} label="Pelanggan" value={String(customers)} hint={`${newCustomers} baru`} />
-        </dl>
+            )}
+            <Ledger icon={Users} label="Pelanggan" value={String(customers)} hint={`${newCustomers} baru`} />
+          </dl>
+        </div>
       </section>
 
-      {finance ? (
-        <section
-          aria-labelledby="grafik"
-          className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="grafik" className="text-h3">
-              Penjualan bersih per hari
-            </h2>
-            <p className="text-caption text-muted-foreground">
-              Tertinggi {formatRupiah(max)} ·{" "}
-              <span className="inline-block size-2 rounded-sm bg-kunyit" aria-hidden="true" /> hari ini
-            </p>
-          </div>
-          {max === 0n ? (
-            <p className="rounded-md bg-krem px-4 py-8 text-center text-body text-muted-foreground">
-              Belum ada penjualan dalam 30 hari terakhir. Grafik muncul setelah pesanan pertama.
-            </p>
-          ) : (
-            <ol className="flex h-44 items-end gap-1 border-b border-border" aria-hidden="true">
-              {days.map((d) => {
-                const pct = max > 0n ? Number((d.net * 1000n) / max) / 10 : 0;
-                return (
-                  <li key={d.day} className="group relative flex h-full flex-1 items-end">
-                    <span
-                      className={cn(
-                        "block w-full rounded-t-sm transition-colors",
-                        d.day === today ? "bg-kunyit" : "bg-primary/80 group-hover:bg-primary",
-                      )}
-                      style={{ height: `${Math.max(pct, d.net > 0n ? 3 : 1)}%` }}
-                    />
-                    <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-tinta px-2 py-1 text-caption text-putih group-hover:block">
-                      {d.day.slice(5)}: {formatRupiah(d.net)} · {d.orders} pesanan
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-          <div className="flex justify-between text-caption text-muted-foreground">
-            <span>{addDays(today, -29)}</span>
-            <span>{today} (WIB)</span>
-          </div>
-          <details>
-            <summary className="cursor-pointer text-caption text-muted-foreground">
-              Lihat angka per hari
-            </summary>
-            <div className="mt-2 max-h-64 overflow-auto">
-              <table className="w-full text-caption tabular-nums">
-                <thead className="text-left text-muted-foreground">
-                  <tr>
-                    <th className="py-1 font-medium">Tanggal</th>
-                    <th className="py-1 text-right font-medium">Pesanan</th>
-                    <th className="py-1 text-right font-medium">Penjualan bersih</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...days].reverse().map((d) => (
-                    <tr key={d.day} className="border-t border-border">
-                      <td className="py-1">{d.day}</td>
-                      <td className="py-1 text-right">{d.orders}</td>
-                      <td className="py-1 text-right">{formatRupiah(d.net)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        </section>
-      ) : null}
-
-      <details className="rounded-lg">
-        <summary className="cursor-pointer text-label text-muted-foreground">Hak akses kamu</summary>
-        <div className="mt-3">
+      <details className="kd-accordion group rounded-xl border border-garis bg-card">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-label font-semibold [&::-webkit-details-marker]:hidden">
+          Hak akses kamu
+          <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="border-t border-garis px-5 pb-2">
           <PermissionCard user={{ role }} />
         </div>
       </details>
@@ -414,7 +438,7 @@ async function AdminContent() {
   );
 }
 
-function Stat({
+function Ledger({
   icon: Icon,
   label,
   value,
@@ -426,11 +450,11 @@ function Stat({
   hint?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-4">
+    <div className="flex flex-1 flex-col justify-center gap-0.5 bg-card px-4 py-3.5 sm:px-5">
       <dt className="flex items-center gap-2 text-caption text-muted-foreground">
-        <Icon aria-hidden="true" className="size-4 text-primary" /> {label}
+        <Icon aria-hidden="true" className="size-3.5 text-hijau-kedai" /> {label}
       </dt>
-      <dd className="text-h3 tabular-nums">{value}</dd>
+      <dd className="text-h3 leading-tight font-bold tabular-nums">{value}</dd>
       {hint ? <dd className="text-caption text-muted-foreground">{hint}</dd> : null}
     </div>
   );
@@ -442,11 +466,16 @@ function StatusPill({ ok, label, href }: { ok: boolean; label: string; href: str
       <Link
         href={href}
         className={cn(
-          "inline-flex min-h-8 items-center gap-2 rounded-full border px-3 hover:bg-card",
-          ok ? "border-border text-foreground" : "border-kunyit/70 bg-kunyit-muda text-warning",
+          "inline-flex min-h-8 items-center gap-2 rounded-full border px-3 font-medium transition-colors",
+          ok
+            ? "border-garis bg-card text-foreground hover:border-hijau-kedai"
+            : "border-kunyit bg-kunyit-muda text-warning",
         )}
       >
-        <span className={cn("size-2 rounded-full", ok ? "bg-success" : "bg-kunyit")} aria-hidden="true" />
+        <span className="relative flex size-2" aria-hidden="true">
+          {ok ? <span className="kd-ping absolute inset-0 rounded-full bg-hijau-daun/60" /> : null}
+          <span className={cn("relative size-2 rounded-full", ok ? "bg-hijau-daun" : "bg-kunyit")} />
+        </span>
         {label}
       </Link>
     </li>
@@ -455,35 +484,30 @@ function StatusPill({ ok, label, href }: { ok: boolean; label: string; href: str
 
 function PermissionCard({ user }: { user: { role: Role } }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Hak akses kamu</CardTitle>
-        <CardDescription>
-          Sesuai permission matrix. Aksi berlabel “Ajukan” membutuhkan persetujuan role lain, dan pengaju
-          tidak bisa menyetujui pengajuannya sendiri.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ul className="flex flex-col divide-y divide-border">
-          {PERMISSIONS.map((p) => {
-            const access = accessFor(user.role, p);
-            return (
-              <li key={p} className="flex items-center justify-between gap-4 py-2.5">
-                <span className="text-body">{PERMISSION_LABELS[p]}</span>
-                {access ? (
-                  <span className="inline-flex items-center gap-1 text-label text-success">
-                    <Check aria-hidden="true" className="size-4" /> {ACCESS_LABELS[access]}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-label font-normal text-muted-foreground">
-                    <Minus aria-hidden="true" className="size-4" /> Tidak
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-2 pt-4">
+      <p className="text-caption text-muted-foreground">
+        Sesuai permission matrix. Aksi berlabel “Ajukan” membutuhkan persetujuan role lain, dan pengaju tidak
+        bisa menyetujui pengajuannya sendiri.
+      </p>
+      <ul className="grid divide-y divide-garis sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0">
+        {PERMISSIONS.map((p) => {
+          const access = accessFor(user.role, p);
+          return (
+            <li key={p} className="flex items-center justify-between gap-4 border-garis py-2.5 sm:border-b">
+              <span className="text-caption">{PERMISSION_LABELS[p]}</span>
+              {access ? (
+                <span className="inline-flex shrink-0 items-center gap-1 text-caption font-semibold text-success">
+                  <Check aria-hidden="true" className="size-3.5" /> {ACCESS_LABELS[access]}
+                </span>
+              ) : (
+                <span className="inline-flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
+                  <Minus aria-hidden="true" className="size-3.5" /> Tidak
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

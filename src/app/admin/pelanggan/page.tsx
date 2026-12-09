@@ -4,12 +4,10 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Pill } from "@/components/admin/pill";
 import { Pagination } from "@/components/catalog/pagination";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { AdminEmpty, AdminHeader, AdminSearch, AdminTabs } from "@/components/admin/ui";
 import { CUSTOMER_FILTERS, listCustomers, type CustomerFilter } from "@/server/admin/customers";
 import { requirePermission } from "@/server/auth/session";
 import { formatDateTimeWib, formatRupiah } from "@/shared/format";
-import { cn } from "@/shared/utils";
 
 export const metadata: Metadata = { title: "Pelanggan" };
 
@@ -41,50 +39,29 @@ async function Customers({ searchParams }: Pick<PageProps<"/admin/pelanggan">, "
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-h1">Pelanggan</h1>
-        <p className="text-body text-muted-foreground">{data.total} pelanggan sesuai filter.</p>
+      <AdminHeader title="Pelanggan" description={`${data.total} pelanggan sesuai filter.`} />
+      <div className="flex flex-col gap-3">
+        <AdminSearch
+          action="/admin/pelanggan"
+          label="Cari email atau nama"
+          defaultValue={q}
+          hidden={{ filter }}
+        />
+        <AdminTabs
+          label="Filter pelanggan"
+          items={CUSTOMER_FILTERS.map((f) => ({
+            href: `/admin/pelanggan?filter=${f}${q ? `&q=${encodeURIComponent(q)}` : ""}`,
+            label: LABEL[f],
+            active: filter === f,
+          }))}
+        />
       </div>
-      <form action="/admin/pelanggan" className="flex flex-wrap items-end gap-2">
-        <input type="hidden" name="filter" value={filter} />
-        <div className="flex min-w-64 flex-1 flex-col gap-1">
-          <label htmlFor="q" className="text-caption text-muted-foreground">
-            Cari email atau nama
-          </label>
-          <Input id="q" name="q" defaultValue={q} maxLength={100} />
-        </div>
-        <Button type="submit" variant="outline">
-          Cari
-        </Button>
-      </form>
-      <nav aria-label="Filter pelanggan" className="-mx-4 overflow-x-auto px-4">
-        <ul className="flex gap-1 border-b border-border">
-          {CUSTOMER_FILTERS.map((f) => (
-            <li key={f}>
-              <Link
-                href={`/admin/pelanggan?filter=${f}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
-                aria-current={filter === f ? "page" : undefined}
-                className={cn(
-                  "inline-flex whitespace-nowrap border-b-2 px-3 py-2 text-label",
-                  filter === f
-                    ? "border-primary text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {LABEL[f]}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
       {data.items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border bg-card px-4 py-10 text-center text-body text-muted-foreground">
-          Tidak ada pelanggan.
-        </p>
+        <AdminEmpty title="Tidak ada pelanggan di filter ini." body={q ? `Pencarian: “${q}”.` : undefined} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full text-left text-caption">
-            <thead className="border-b border-border text-muted-foreground">
+        <div className="overflow-x-auto rounded-xl border border-garis bg-card">
+          <table className="kd-tabel">
+            <thead>
               <tr>
                 <th className="px-3 py-2 font-medium">Pelanggan</th>
                 <th className="px-3 py-2 font-medium">Bergabung</th>
@@ -93,14 +70,24 @@ async function Customers({ searchParams }: Pick<PageProps<"/admin/pelanggan">, "
                 <th className="px-3 py-2 font-medium">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {data.items.map((u) => (
                 <tr key={u.id}>
-                  <td className="px-3 py-2">
-                    <Link href={`/admin/pelanggan/${u.id}`} className="text-label underline">
-                      {u.email}
-                    </Link>
-                    {u.name ? <div className="text-muted-foreground">{u.name}</div> : null}
+                  <td>
+                    <span className="flex items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="grid size-8 shrink-0 place-items-center rounded-full bg-hijau-muda text-caption font-bold text-hijau-kedai"
+                      >
+                        {u.email.charAt(0).toUpperCase()}
+                      </span>
+                      <span className="min-w-0">
+                        <Link href={`/admin/pelanggan/${u.id}`}>{u.email}</Link>
+                        {u.name ? (
+                          <span className="block text-caption text-muted-foreground">{u.name}</span>
+                        ) : null}
+                      </span>
+                    </span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">{formatDateTimeWib(u.createdAt)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{u._count.orders}</td>

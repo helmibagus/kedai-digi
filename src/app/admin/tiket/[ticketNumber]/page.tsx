@@ -6,6 +6,7 @@ import { PageSkeleton } from "@/components/account/app-shell";
 import { Pill } from "@/components/admin/pill";
 import { OrderStatusBadge } from "@/components/orders/status-badge";
 import { StaffReply } from "@/components/support/staff-reply";
+import { AdminHeader } from "@/components/admin/ui";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { requirePermission } from "@/server/auth/session";
@@ -46,69 +47,104 @@ async function StaffTicket({ params, searchParams }: PageProps<"/admin/tiket/[ti
   const pesan = Array.isArray(sp.pesan) ? sp.pesan[0] : sp.pesan;
 
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Link href="/admin/tiket" className="text-caption text-muted-foreground hover:underline">
-          ← Tiket
-        </Link>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-h2">{t.subject}</h1>
-          {t.priority !== "NORMAL" ? <Pill tone="bad">{TICKET_PRIORITY_LABEL[t.priority]}</Pill> : null}
-          <Pill>{TICKET_STATUS_STAFF[t.status]}</Pill>
-        </div>
-        <p className="text-caption text-muted-foreground">
-          <span className="font-mono">{t.ticketNumber}</span> · {TICKET_CATEGORY_LABEL[t.category]} · dibuat{" "}
-          {formatDateTimeWib(t.createdAt)} · balasan pertama{" "}
-          {t.firstResponseAt ? formatDateTimeWib(t.firstResponseAt) : "belum"}
-        </p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <AdminHeader
+        back={{ href: "/admin/tiket", label: "Semua tiket" }}
+        title={t.subject}
+        meta={
+          <>
+            {t.priority !== "NORMAL" ? <Pill tone="bad">{TICKET_PRIORITY_LABEL[t.priority]}</Pill> : null}
+            <Pill tone={t.status === "RESOLVED" || t.status === "CLOSED" ? "muted" : "ok"}>
+              {TICKET_STATUS_STAFF[t.status]}
+            </Pill>
+            <span className="rounded-md bg-card px-1.5 py-0.5 font-mono text-caption ring-1 ring-garis">
+              {t.ticketNumber}
+            </span>
+            <span className="text-caption text-muted-foreground">{TICKET_CATEGORY_LABEL[t.category]}</span>
+            <span className="text-caption text-muted-foreground">
+              Dibuat {formatDateTimeWib(t.createdAt)}
+            </span>
+            <span
+              className={cn(
+                "text-caption",
+                t.firstResponseAt ? "text-muted-foreground" : "font-semibold text-warning",
+              )}
+            >
+              Balasan pertama {t.firstResponseAt ? formatDateTimeWib(t.firstResponseAt) : "belum ada"}
+            </span>
+          </>
+        }
+      />
       {pesan ? (
         <Alert variant={NOTICE[pesan] ? "success" : "warning"}>{NOTICE[pesan] ?? pesan.slice(0, 200)}</Alert>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="flex flex-col gap-4">
-          <ol className="flex flex-col gap-3">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <ol className="flex flex-col gap-4">
             {t.messages.map((m) => {
               const customer = m.authorId === t.user.id;
+              const who = customer ? "Pelanggan" : (m.author.name ?? m.author.email);
+              if (m.isInternal) {
+                return (
+                  <li
+                    key={m.id}
+                    className="flex flex-col gap-1 rounded-lg border-2 border-dashed border-kunyit/70 bg-kunyit-muda px-4 py-3"
+                  >
+                    <p className="text-caption font-semibold text-warning">
+                      Catatan internal, {who}, {formatDateTimeWib(m.createdAt)}
+                    </p>
+                    <p className="text-body break-words whitespace-pre-wrap">{m.body}</p>
+                  </li>
+                );
+              }
               return (
-                <li
-                  key={m.id}
-                  className={cn(
-                    "flex flex-col gap-1 rounded-lg border px-4 py-3",
-                    m.isInternal
-                      ? "border-dashed border-warning/60 bg-warning-surface/40"
-                      : customer
-                        ? "border-border bg-card"
-                        : "border-primary/30 bg-secondary",
-                  )}
-                >
-                  <p className="text-caption text-muted-foreground">
-                    {m.isInternal ? "Catatan internal · " : ""}
-                    {customer ? "Pelanggan" : (m.author.name ?? m.author.email)} ·{" "}
-                    {formatDateTimeWib(m.createdAt)}
-                  </p>
-                  <p className="whitespace-pre-wrap break-words text-body">{m.body}</p>
+                <li key={m.id} className={cn("flex items-end gap-2.5", !customer && "flex-row-reverse")}>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "grid size-8 shrink-0 place-items-center rounded-full text-caption font-bold",
+                      customer ? "bg-card text-hijau-kedai ring-1 ring-garis" : "bg-hijau-kedai text-kunyit",
+                    )}
+                  >
+                    {(customer ? t.user.email : who).charAt(0).toUpperCase()}
+                  </span>
+                  <div
+                    className={cn(
+                      "flex max-w-[85%] min-w-0 flex-col gap-1 rounded-2xl px-4 py-3",
+                      customer
+                        ? "rounded-bl-sm border border-garis bg-card"
+                        : "rounded-br-sm bg-hijau-kedai text-putih",
+                    )}
+                  >
+                    <p className={cn("text-caption", customer ? "text-muted-foreground" : "text-putih/75")}>
+                      {who}, {formatDateTimeWib(m.createdAt)}
+                    </p>
+                    <p className="text-body break-words whitespace-pre-wrap">{m.body}</p>
+                  </div>
                 </li>
               );
             })}
           </ol>
-          <section className="rounded-lg border border-border bg-card p-4">
+          <section className="rounded-xl border border-garis bg-card p-4 sm:p-5">
             <StaffReply ticketNumber={t.ticketNumber} canned={CANNED_RESPONSES} action={staffReplyAction} />
           </section>
         </div>
 
-        <aside className="flex flex-col gap-4">
-          <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4 text-body">
-            <h2 className="text-label">Pelanggan</h2>
-            <Link href={`/admin/pelanggan/${t.user.id}`} className="break-all underline">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-8">
+          <section className="flex flex-col gap-2 rounded-xl border border-garis bg-card p-4 text-body">
+            <h2 className="text-label font-semibold">Pelanggan</h2>
+            <Link
+              href={`/admin/pelanggan/${t.user.id}`}
+              className="font-semibold break-all text-hijau-kedai hover:underline"
+            >
               {t.user.email}
             </Link>
             {t.order ? (
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   href={`/admin/pesanan/${t.order.orderNumber}`}
-                  className="font-mono text-caption underline"
+                  className="rounded-md bg-krem px-1.5 py-0.5 font-mono text-caption hover:underline"
                 >
                   {t.order.orderNumber}
                 </Link>
@@ -120,8 +156,9 @@ async function StaffTicket({ params, searchParams }: PageProps<"/admin/tiket/[ti
           </section>
           <form
             action={updateTicketAction}
-            className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
+            className="flex flex-col gap-3 rounded-xl border border-garis bg-card p-4"
           >
+            <h2 className="text-label font-semibold">Tangani tiket</h2>
             <input type="hidden" name="ticketNumber" value={t.ticketNumber} />
             <Select label="Status" name="status" value={t.status} options={TICKET_STATUS_STAFF} />
             <Select label="Prioritas" name="priority" value={t.priority} options={TICKET_PRIORITY_LABEL} />
@@ -134,8 +171,8 @@ async function StaffTicket({ params, searchParams }: PageProps<"/admin/tiket/[ti
                 ...Object.fromEntries(handlers.map((h) => [h.id, h.name ?? h.email])),
               }}
             />
-            <Button type="submit" variant="outline" size="sm" className="w-fit">
-              Simpan
+            <Button type="submit" size="sm" className="w-full">
+              Simpan perubahan
             </Button>
           </form>
         </aside>
@@ -161,7 +198,7 @@ function Select({
       <select
         name={name}
         defaultValue={value}
-        className="h-10 rounded-md border border-input bg-background px-2 text-body text-foreground"
+        className="h-10 rounded-lg border border-garis bg-card px-2.5 text-body text-foreground focus-visible:border-hijau-kedai focus-visible:outline-none"
       >
         {Object.entries(options).map(([k, v]) => (
           <option key={k} value={k}>

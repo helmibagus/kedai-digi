@@ -30,7 +30,7 @@ export function PostEditor({ post, action }: { post: Post; action: (formData: Fo
   return (
     <form action={action} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       {post.id ? <input type="hidden" name="id" value={post.id} /> : null}
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4 rounded-xl border border-garis bg-card p-5 sm:p-6">
         <Field label="Judul" htmlFor="title">
           <Input
             id="title"
@@ -72,7 +72,7 @@ export function PostEditor({ post, action }: { post: Post; action: (formData: Fo
             maxLength={300}
             value={excerpt}
             onChange={(e) => setExcerpt(e.target.value)}
-            className="rounded-md border border-input bg-background px-3 py-2 text-body"
+            className="rounded-lg border border-input bg-card px-3 py-2 text-body"
           />
         </Field>
         <Field
@@ -88,19 +88,19 @@ export function PostEditor({ post, action }: { post: Post; action: (formData: Fo
             maxLength={60000}
             rows={22}
             defaultValue={post.body}
-            className="rounded-md border border-input bg-background px-3 py-2 font-mono text-caption leading-relaxed"
+            className="rounded-lg border border-input bg-card px-3 py-2 font-mono text-caption leading-relaxed"
           />
         </Field>
       </div>
-      <aside className="flex flex-col gap-4">
-        <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+      <aside className="flex flex-col gap-4 self-start lg:sticky lg:top-8">
+        <section className="flex flex-col gap-3 rounded-xl border border-garis bg-card p-5">
           <Field label="Status" htmlFor="status">
             <select
               id="status"
               name="status"
               value={status}
               onChange={(e) => setStatus(e.target.value as Post["status"])}
-              className="h-11 rounded-md border border-input bg-background px-3 text-body"
+              className="h-11 rounded-lg border border-input bg-card px-3 text-body"
             >
               <option value="DRAFT">Draf</option>
               <option value="SCHEDULED">Terjadwal</option>
@@ -122,8 +122,8 @@ export function PostEditor({ post, action }: { post: Post; action: (formData: Fo
           )}
           <Button type="submit">Simpan</Button>
         </section>
-        <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-          <h2 className="text-label">SEO</h2>
+        <section className="flex flex-col gap-3 rounded-xl border border-garis bg-card p-5">
+          <h2 className="text-label font-semibold">SEO</h2>
           <Field label={`Meta title (${metaTitle.length}/70)`} htmlFor="metaTitle">
             <Input
               id="metaTitle"
@@ -142,10 +142,10 @@ export function PostEditor({ post, action }: { post: Post; action: (formData: Fo
               maxLength={170}
               value={metaDescription}
               onChange={(e) => setMetaDescription(e.target.value)}
-              className="rounded-md border border-input bg-background px-3 py-2 text-body"
+              className="rounded-lg border border-input bg-card px-3 py-2 text-body"
             />
           </Field>
-          <div className="rounded-md bg-background p-3" aria-label="Pratinjau hasil pencarian">
+          <div className="rounded-lg bg-krem p-3" aria-label="Pratinjau hasil pencarian">
             <p className="truncate text-[15px] text-[#1a0dab] dark:text-[#8ab4f8]">
               {shownTitle || "Judul artikel"} | Kedai Digi
             </p>

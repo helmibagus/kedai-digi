@@ -16,6 +16,7 @@ import {
   Tags,
   Users,
   Wallet,
+  X,
   ArrowDownToLine,
   type LucideIcon,
 } from "lucide-react";
@@ -86,22 +87,23 @@ async function SideNav() {
   const user = await getCurrentUser().catch(() => null);
   const role = (user?.role ?? "SUPPORT") as Role;
   const counts = user ? await getAdminNavCounts(role).catch(() => ({}) as Record<string, number>) : {};
+  const initial = (user?.name || user?.email || "A").trim().charAt(0).toUpperCase();
   return (
     <>
-      <nav aria-label="Menu admin" className="flex flex-col gap-5">
+      <nav aria-label="Menu admin" className="kd-rail flex flex-col gap-4">
         {GROUPS.map((g) => {
           const items = g.items.filter((i) => !i.permission || can(role, i.permission));
           if (!items.length) return null;
           return (
             <div key={g.title} className="flex flex-col gap-1">
-              <p className="px-3 text-caption font-semibold text-muted-foreground">{g.title}</p>
+              <p className="px-3 text-caption text-krem/50">{g.title}</p>
               <ul className="flex flex-col gap-0.5">
                 {items.map((i) => {
                   const n = counts[i.href] ?? 0;
                   return (
                     <li key={i.href}>
-                      <NavLink href={i.href} root="/admin" variant="side">
-                        <i.icon aria-hidden="true" className="size-4 shrink-0" />
+                      <NavLink href={i.href} root="/admin" variant="rail">
+                        <i.icon aria-hidden="true" className="size-[18px] shrink-0" />
                         <span className="flex-1">{i.label}</span>
                         {n > 0 ? (
                           <span
@@ -121,24 +123,34 @@ async function SideNav() {
         })}
       </nav>
       {user ? (
-        <div className="mt-auto flex flex-col gap-2 border-t border-border pt-4">
-          <p className="px-3 text-caption text-muted-foreground">
-            <span className="block truncate font-medium text-foreground">{user.email}</span>
-            {ROLE_LABELS[role]}
+        <div className="mt-auto flex items-center gap-2.5 rounded-xl bg-putih/[0.07] p-2.5">
+          <span
+            aria-hidden="true"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-kunyit text-label font-bold text-tinta"
+          >
+            {initial}
+          </span>
+          <p className="min-w-0 flex-1 text-caption leading-tight">
+            <span className="block truncate font-semibold text-putih">{user.name || user.email}</span>
+            <span className="text-krem/60">{ROLE_LABELS[role]}</span>
           </p>
           <Link
             href="/"
             target="_blank"
-            className="flex min-h-10 items-center gap-3 rounded-md px-3 text-label text-muted-foreground hover:bg-secondary hover:text-foreground"
+            title="Lihat toko"
+            className="grid size-8 shrink-0 place-items-center rounded-md text-krem/80 hover:bg-putih/15 hover:text-putih focus-visible:outline-2 focus-visible:outline-kunyit"
           >
-            <ExternalLink aria-hidden="true" className="size-4" /> Lihat toko
+            <ExternalLink aria-hidden="true" className="size-4" />
+            <span className="sr-only">Lihat toko</span>
           </Link>
           <form action={logoutAction}>
             <button
               type="submit"
-              className="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-label text-muted-foreground hover:bg-secondary hover:text-foreground"
+              title="Keluar"
+              className="grid size-8 cursor-pointer place-items-center rounded-md text-krem/80 hover:bg-putih/15 hover:text-putih focus-visible:outline-2 focus-visible:outline-kunyit"
             >
-              <LogOut aria-hidden="true" className="size-4" /> Keluar
+              <LogOut aria-hidden="true" className="size-4" />
+              <span className="sr-only">Keluar</span>
             </button>
           </form>
         </div>
@@ -151,47 +163,65 @@ function NavSkeleton() {
   return (
     <div className="flex flex-col gap-2" aria-hidden="true">
       {Array.from({ length: 10 }, (_, i) => (
-        <div key={i} className="h-9 animate-pulse rounded-md bg-muted" />
+        <div key={i} className="h-9 animate-pulse rounded-md bg-putih/10" />
       ))}
     </div>
   );
 }
 
-/** Kerangka admin: sidebar tetap di desktop, menu lipat di ponsel. */
+function AdminTag() {
+  return (
+    <span className="rounded-md bg-kunyit px-1.5 py-0.5 text-caption font-bold leading-none text-tinta">
+      Admin
+    </span>
+  );
+}
+
+/** Kerangka admin: rel hijau tua di desktop (menu aktif menyambung ke area kerja), menu lipat di ponsel. */
 export function AdminShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col lg:flex-row">
-      {/* Ponsel & tablet: bilah atas + menu lipat (tanpa JavaScript). */}
-      <header className="sticky top-0 z-30 border-b border-border bg-card lg:hidden">
-        <CloseOnNavigate className="group">
+    <div className="flex min-h-full flex-1 flex-col bg-krem lg:flex-row">
+      {/* Ponsel & tablet: bilah atas hijau + menu lipat (tanpa JavaScript). */}
+      <header className="sticky top-0 z-30 lg:hidden">
+        <CloseOnNavigate className="group bg-hijau-tua text-krem">
           <summary className="flex h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 [&::-webkit-details-marker]:hidden">
             <span className="flex items-center gap-2">
-              <Logo height={24} />
-              <span className="rounded-sm bg-tinta px-2 py-0.5 text-caption text-putih">Admin</span>
+              <Logo variant="reverse" height={24} />
+              <AdminTag />
             </span>
-            <span className="flex min-h-11 items-center gap-2 rounded-md px-3 text-label">
-              <Menu aria-hidden="true" className="size-5" /> Menu
+            <span className="flex min-h-10 items-center gap-2 rounded-full bg-putih/10 px-3.5 text-label font-medium group-open:bg-krem group-open:text-hijau-tua">
+              <Menu aria-hidden="true" className="size-4 group-open:hidden" />
+              <X aria-hidden="true" className="hidden size-4 group-open:block" />
+              <span className="group-open:hidden">Menu</span>
+              <span className="hidden group-open:inline">Tutup</span>
             </span>
           </summary>
-          <div className="flex max-h-[75vh] flex-col gap-4 overflow-y-auto border-t border-border p-4">
+          <div className="flex max-h-[calc(100svh-3.5rem)] flex-col gap-5 overflow-y-auto border-t border-putih/10 px-3 pt-4 pb-5">
             <Suspense fallback={<NavSkeleton />}>
               <SideNav />
             </Suspense>
           </div>
         </CloseOnNavigate>
+        <div aria-hidden="true" className="kd-tenda-tepi [--tepi:var(--kd-hijau-tua)]" />
       </header>
 
-      <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-card px-3 py-5 lg:flex">
-        <Link href="/admin" className="flex items-center gap-2 rounded-md px-3" aria-label="Kedai Digi Admin">
-          <Logo height={26} />
-          <span className="rounded-sm bg-tinta px-2 py-0.5 text-caption text-putih">Admin</span>
-        </Link>
-        <Suspense fallback={<NavSkeleton />}>
-          <SideNav />
-        </Suspense>
-      </aside>
+      <div className="hidden w-64 shrink-0 bg-hijau-tua lg:block">
+        <aside className="sticky top-0 flex h-svh flex-col gap-5 overflow-y-auto px-3 py-4 [scrollbar-width:thin] [scrollbar-color:rgb(255_255_255/0.2)_transparent]">
+          <Link
+            href="/admin"
+            className="flex items-center gap-2 rounded-md px-3 focus-visible:outline-2 focus-visible:outline-kunyit"
+            aria-label="Kedai Digi Admin"
+          >
+            <Logo variant="reverse" height={26} />
+            <AdminTag />
+          </Link>
+          <Suspense fallback={<NavSkeleton />}>
+            <SideNav />
+          </Suspense>
+        </aside>
+      </div>
 
-      <main id="konten" className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <main id="konten" className="min-w-0 flex-1 px-4 pt-4 pb-10 sm:px-6 lg:px-10 lg:py-9">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>
     </div>

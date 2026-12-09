@@ -366,8 +366,85 @@
 /* Tepi bawah "tenda" hijau di header akun: gerigi setengah lingkaran yang menggantung. */
 .kd-tenda-tepi {
   height: 10px;
-  background: radial-gradient(circle at 50% 0, var(--kd-hijau-kedai) 0 10px, transparent 10.5px) 0 0 / 20px 10px
+  background: radial-gradient(circle at 50% 0, var(--tepi, var(--kd-hijau-kedai)) 0 10px, transparent 10.5px) 0 0 / 20px 10px
     repeat-x;
+}
+
+/* ── Admin ── */
+/* Menu aktif di rel admin: "tab indeks" krem yang menyambung ke area kerja (desktop). */
+@media (min-width: 64rem) {
+  .kd-rail .kd-rail-aktif {
+    margin-right: -0.75rem;
+    border-radius: 0.6rem 0 0 0.6rem;
+  }
+  .kd-rail .kd-rail-aktif::before,
+  .kd-rail .kd-rail-aktif::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    width: 12px;
+    height: 12px;
+    pointer-events: none;
+  }
+  .kd-rail .kd-rail-aktif::before {
+    bottom: 100%;
+    background: radial-gradient(circle at 0 0, transparent 11.5px, var(--kd-krem) 12px);
+  }
+  .kd-rail .kd-rail-aktif::after {
+    top: 100%;
+    background: radial-gradient(circle at 0 100%, transparent 11.5px, var(--kd-krem) 12px);
+  }
+}
+
+/* Tabel admin: kepala krem, baris bergaris tipis, sorot baris saat disentuh. */
+.kd-tabel {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.kd-tabel thead th {
+  position: sticky;
+  top: 0;
+  background: var(--kd-krem);
+  color: var(--kd-tinta-redup);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--kd-garis);
+  white-space: nowrap;
+}
+.kd-tabel tbody td {
+  padding: 0.75rem 0.9rem;
+  border-bottom: 1px solid var(--kd-garis);
+  vertical-align: middle;
+}
+.kd-tabel tbody tr:last-child td {
+  border-bottom: 0;
+}
+.kd-tabel tbody tr {
+  transition: background-color 0.12s;
+}
+.kd-tabel tbody tr:hover {
+  background: color-mix(in srgb, var(--kd-hijau-muda) 45%, transparent);
+}
+.kd-tabel td .font-mono {
+  white-space: nowrap;
+}
+@media (max-width: 48rem) {
+  .kd-tabel {
+    min-width: 42rem;
+  }
+}
+.kd-tabel td a:not([class*="bg-"]) {
+  color: var(--kd-hijau-kedai);
+  font-weight: 600;
+  text-decoration: none;
+}
+.kd-tabel td a:not([class*="bg-"]):hover {
+  text-decoration: underline;
 }
 
 /* Bayangan yang mengikuti bentuk tiket (box-shadow terpotong oleh mask). */
