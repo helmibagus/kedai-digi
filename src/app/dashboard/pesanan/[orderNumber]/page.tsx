@@ -166,7 +166,7 @@ async function OrderDetail({ params }: Pick<PageProps<"/dashboard/pesanan/[order
           </Button>
         ) : null}
         <Button asChild variant="ghost">
-          <Link href="/kontak">
+          <Link href={`/dashboard/bantuan/baru?pesanan=${order.orderNumber}`}>
             <CircleAlert aria-hidden="true" /> Ada masalah dengan pesanan?
           </Link>
         </Button>

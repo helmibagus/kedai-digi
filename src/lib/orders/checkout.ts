@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { publicWhere } from "@/lib/catalog/queries";
 import { db } from "@/lib/db";
 import { getLogger } from "@/lib/observability/logger";
+import { getMaintenance } from "@/lib/ops/settings";
 import { getSupplierAdapterByCode } from "@/lib/supplier/registry";
 import { InsufficientBalanceError, postToWallet, WalletFrozenError } from "@/lib/wallet/ledger";
 import { invoiceNumberFor, newOrderNumber } from "./rules";
@@ -87,7 +88,10 @@ export async function getCheckoutQuote(slug: string): Promise<CheckoutQuote | Qu
 export type PlaceOrderResult =
   | { ok: true; orderNumber: string; orderId: string; supplierOrderId: string | null; reused: boolean }
   | { ok: false; code: "insufficient_balance"; shortBy: bigint }
-  | { ok: false; code: "frozen" | "out_of_stock" | "unavailable" | "price_changed" | "invalid_quantity" };
+  | {
+      ok: false;
+      code: "frozen" | "out_of_stock" | "unavailable" | "price_changed" | "invalid_quantity" | "maintenance";
+    };
 
 /**
  * Buat pesanan berbayar saldo dalam SATU transaksi: Order + OrderItem (snapshot harga &
@@ -119,6 +123,7 @@ export async function placeWalletOrder(input: {
       reused: true,
     };
   if (existing) return { ok: false, code: "unavailable" };
+  if ((await getMaintenance()).enabled) return { ok: false, code: "maintenance" };
 
   const quote = await getCheckoutQuote(input.slug);
   if (typeof quote === "string")

@@ -7,6 +7,7 @@ const NAV = [
   { href: "/dashboard", label: "Ringkasan" },
   { href: "/dashboard/pesanan", label: "Pesanan" },
   { href: "/dashboard/wallet", label: "Saldo" },
+  { href: "/dashboard/bantuan", label: "Bantuan" },
   { href: "/dashboard/deposit", label: "Deposit" },
   { href: "/dashboard/security", label: "Keamanan" },
 ];
