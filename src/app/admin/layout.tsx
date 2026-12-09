@@ -8,6 +8,8 @@ const NAV = [
   { href: "/admin", label: "Ringkasan" },
   { href: "/admin/produk", label: "Produk" },
   { href: "/admin/kategori", label: "Kategori & harga" },
+  { href: "/admin/wallet", label: "Wallet" },
+  { href: "/admin/deposits", label: "Deposit" },
   { href: "/admin/security", label: "Keamanan" },
 ];
 
