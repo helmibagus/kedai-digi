@@ -1,19 +1,21 @@
-import { QrCode } from "lucide-react";
+import { ArrowDownToLine, History } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/account/page-header";
+import { TopUpForm } from "@/components/wallet/top-up-form";
 import { requireUser } from "@/server/auth/session";
 import { formatRupiah } from "@/shared/format";
 import { getMaintenance } from "@/server/ops/settings";
 import { getPaymentAdapter } from "@/server/payment/registry";
 import { DEPOSIT_PRESETS, getPaymentConfig } from "@/server/wallet/config";
+import { getWalletBalance } from "@/server/wallet/queries";
 import { createDepositAction } from "./actions";
 
-export const metadata: Metadata = { title: "Deposit saldo" };
+export const metadata: Metadata = { title: "Isi saldo" };
 
 export default function DepositPage({ searchParams }: PageProps<"/dashboard/deposit">) {
   return (
@@ -24,26 +26,35 @@ export default function DepositPage({ searchParams }: PageProps<"/dashboard/depo
 }
 
 async function DepositContent({ searchParams }: Pick<PageProps<"/dashboard/deposit">, "searchParams">) {
-  await requireUser("/dashboard/deposit");
-  const [sp, config] = await Promise.all([searchParams, getPaymentConfig()]);
+  const user = await requireUser("/dashboard/deposit");
+  const [sp, config, wallet] = await Promise.all([
+    searchParams,
+    getPaymentConfig(),
+    getWalletBalance(user.id),
+  ]);
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const error = one(sp.galat)?.slice(0, 120);
   const notice = one(sp.pesan);
-  // Dari checkout: nominal kekurangan saldo diisi otomatis.
+  // Dari checkout/dashboard: nominal diisi otomatis.
   const suggested = /^\d{4,9}$/.test(one(sp.nominal) ?? "") ? one(sp.nominal) : undefined;
   const maintenance = await getMaintenance();
   const available = config.qrisEnabled && getPaymentAdapter() !== null && !maintenance.enabled;
   const presets = DEPOSIT_PRESETS.filter((p) => p >= config.minDeposit && p <= config.maxDeposit);
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-h1">Deposit saldo</h1>
-        <p className="text-body text-muted-foreground">
-          Bayar pakai QRIS dari aplikasi bank atau e-wallet apa pun. Saldo masuk otomatis setelah pembayaran
-          terverifikasi.
-        </p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        icon={ArrowDownToLine}
+        title="Isi saldo"
+        description="Bayar pakai QRIS dari aplikasi bank atau e-wallet apa pun. Saldo masuk otomatis."
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/dashboard/deposit/history">
+              <History aria-hidden="true" /> Riwayat isi saldo
+            </Link>
+          </Button>
+        }
+      />
 
       {maintenance.enabled ? (
         <Alert variant="warning" role="status">
@@ -51,7 +62,7 @@ async function DepositContent({ searchParams }: Pick<PageProps<"/dashboard/depos
         </Alert>
       ) : !available || notice === "belum-tersedia" ? (
         <Alert variant="warning" role="status">
-          Deposit QRIS segera hadir. Kami sedang menyiapkan payment gateway; halaman ini akan aktif begitu
+          Isi saldo lewat QRIS segera hadir. Kami sedang menyiapkan payment gateway; halaman ini aktif begitu
           siap.
         </Alert>
       ) : null}
@@ -61,59 +72,22 @@ async function DepositContent({ searchParams }: Pick<PageProps<"/dashboard/depos
         </Alert>
       ) : null}
 
-      <form
+      <TopUpForm
         action={createDepositAction}
-        className="flex flex-col gap-5 rounded-lg border border-border bg-card p-5"
-      >
-        <fieldset className="flex flex-col gap-3">
-          <legend className="text-label">Pilih nominal</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {presets.map((p, i) => (
-              <label
-                key={p.toString()}
-                className="flex cursor-pointer items-center justify-center rounded-md border border-border px-3 py-3 text-label has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
-              >
-                <input
-                  type="radio"
-                  name="preset"
-                  value={p.toString()}
-                  defaultChecked={i === 2}
-                  className="sr-only"
-                />
-                {formatRupiah(p)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="custom" className="text-label">
-            Atau nominal lain
-          </label>
-          <Input
-            id="custom"
-            name="custom"
-            inputMode="numeric"
-            placeholder="mis. 75000"
-            maxLength={12}
-            defaultValue={suggested}
-          />
-          <span className="text-caption text-muted-foreground">
+        presets={presets.map((p) => p.toString())}
+        balance={(wallet?.balance ?? 0n).toString()}
+        min={config.minDeposit.toString()}
+        max={config.maxDeposit.toString()}
+        suggested={suggested}
+        disabled={!available}
+        limitNote={
+          <>
             Minimal {formatRupiah(config.minDeposit)}, maksimal {formatRupiah(config.maxDeposit)} per
-            transaksi dan {formatRupiah(config.dailyMaxPerUser)} per hari. Ada kode unik beberapa rupiah yang
-            ikut masuk ke saldo.
-          </span>
-        </div>
-        <Button type="submit" size="lg" disabled={!available}>
-          <QrCode aria-hidden="true" /> Bayar dengan QRIS
-        </Button>
-      </form>
-
-      <p className="text-caption text-muted-foreground">
-        Saldo tidak dapat dicairkan ke rekening dan hanya bisa dipakai di Kedai Digi.{" "}
-        <Link href="/dashboard/deposit/history" className="underline">
-          Lihat riwayat deposit
-        </Link>
-      </p>
+            transaksi dan {formatRupiah(config.dailyMaxPerUser)} per hari. Kode unik beberapa rupiah ikut
+            masuk ke saldo. Saldo tidak dapat dicairkan ke rekening.
+          </>
+        }
+      />
     </div>
   );
 }

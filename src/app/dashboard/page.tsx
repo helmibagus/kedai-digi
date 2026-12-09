@@ -227,7 +227,7 @@ async function DashboardContent() {
               {home.recentOrders.map((o) => {
                 const item = o.items[0];
                 return (
-                  <li key={o.orderNumber}>
+                  <li key={o.orderNumber} className="kd-tiket-bayang">
                     <Link
                       href={`/dashboard/pesanan/${o.orderNumber}`}
                       className="kd-tiket group flex h-full bg-card transition-colors hover:bg-secondary/60"

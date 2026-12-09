@@ -1,7 +1,10 @@
+import { History as HistoryIcon, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
+import { EmptyState, PageHeader } from "@/components/account/page-header";
+import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/catalog/pagination";
 import { requireUser } from "@/server/auth/session";
 import { formatDateTimeWib, formatRupiah } from "@/shared/format";
@@ -26,44 +29,63 @@ async function History({ searchParams }: Pick<PageProps<"/dashboard/deposit/hist
   const { items, page: p, pageCount } = await listUserDeposits(user.id, page);
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-h1">Riwayat deposit</h1>
-        <Link href="/dashboard/deposit" className="text-label text-primary hover:underline">
-          Deposit baru
-        </Link>
-      </div>
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        icon={HistoryIcon}
+        title="Riwayat isi saldo"
+        description="Setiap pembayaran QRIS untuk isi saldo atau pesanan langsung."
+        actions={
+          <Button asChild>
+            <Link href="/dashboard/deposit">
+              <Plus aria-hidden="true" /> Isi saldo
+            </Link>
+          </Button>
+        }
+      />
       {items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border bg-card px-4 py-10 text-center text-body text-muted-foreground">
-          Belum ada deposit.
-        </p>
+        <EmptyState
+          title="Belum ada riwayat isi saldo"
+          body="Isi saldo lewat QRIS dari aplikasi bank atau e-wallet apa pun."
+          action={
+            <Button asChild>
+              <Link href="/dashboard/deposit">Isi saldo</Link>
+            </Button>
+          }
+        />
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((d) => {
             const s = DEPOSIT_STATUS[d.status];
+            const tone = d.reviewFlag ? "bad" : s.tone;
             return (
               <li key={d.id}>
                 <Link
                   href={`/dashboard/deposit/${d.id}`}
-                  className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-secondary/50"
+                  className={cn(
+                    "flex h-full flex-col gap-3 rounded-2xl border-l-4 bg-card p-4 shadow-kartu transition-colors hover:bg-secondary/50",
+                    tone === "ok" && "border-hijau-daun",
+                    tone === "wait" && "border-kunyit",
+                    tone === "bad" && "border-destructive",
+                    tone === "muted" && "border-garis",
+                  )}
                 >
-                  <div>
-                    <p className="text-label tabular-nums">{formatRupiah(d.amount)}</p>
-                    <p className="text-caption text-muted-foreground">
-                      {formatDateTimeWib(d.createdAt)} ·{" "}
-                      <span className="font-mono">{d.payment?.reference ?? d.id.slice(0, 8)}</span>
-                    </p>
-                  </div>
-                  <span
-                    className={cn(
-                      "rounded-sm px-2 py-0.5 text-caption",
-                      s.tone === "ok" && "bg-secondary text-primary",
-                      s.tone === "wait" && "bg-warning-surface text-warning",
-                      s.tone === "bad" && "bg-destructive/10 text-destructive",
-                      s.tone === "muted" && "bg-muted text-muted-foreground",
-                    )}
-                  >
-                    {d.reviewFlag ? "Ditinjau admin" : s.label}
+                  <span className="flex items-start justify-between gap-3">
+                    <span className="text-h3 tabular-nums">{formatRupiah(d.amount)}</span>
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-sm px-2 py-0.5 text-caption",
+                        tone === "ok" && "bg-secondary text-primary",
+                        tone === "wait" && "bg-warning-surface text-warning",
+                        tone === "bad" && "bg-destructive/10 text-destructive",
+                        tone === "muted" && "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {d.reviewFlag ? "Ditinjau admin" : s.label}
+                    </span>
+                  </span>
+                  <span className="flex flex-col text-caption text-muted-foreground">
+                    <span>{formatDateTimeWib(d.createdAt)}</span>
+                    <span className="font-mono">{d.payment?.reference ?? d.id.slice(0, 8)}</span>
                   </span>
                 </Link>
               </li>

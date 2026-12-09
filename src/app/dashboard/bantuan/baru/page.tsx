@@ -1,8 +1,10 @@
+import { ChevronLeft, MessageSquarePlus } from "lucide-react";
 import type { Metadata } from "next";
 import { listRecentOrdersForTicket } from "@/server/orders/queries";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
+import { PageHeader } from "@/components/account/page-header";
 import { MessageField } from "@/components/support/message-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -38,17 +40,24 @@ async function NewTicket({ searchParams }: Pick<PageProps<"/dashboard/bantuan/ba
   const orders = await listRecentOrdersForTicket(user.id);
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <Link href="/dashboard/bantuan" className="text-caption text-muted-foreground hover:underline">
-          ← Bantuan
+    <div className="flex max-w-3xl flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <Link
+          href="/dashboard/bantuan"
+          className="inline-flex w-fit items-center gap-1 text-label text-muted-foreground hover:text-primary"
+        >
+          <ChevronLeft aria-hidden="true" className="size-4" /> Bantuan
         </Link>
-        <h1 className="text-h1">Buat tiket</h1>
+        <PageHeader
+          icon={MessageSquarePlus}
+          title="Buat tiket"
+          description="Ceritakan kendalanya; sertakan nomor pesanan supaya kami bisa langsung mengecek."
+        />
       </div>
       {galat ? <Alert variant="warning">{galat}</Alert> : null}
       <form
         action={createTicketAction}
-        className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
+        className="flex flex-col gap-5 rounded-2xl bg-card p-5 shadow-kartu sm:p-6"
       >
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-label">Tentang apa?</legend>
@@ -56,7 +65,7 @@ async function NewTicket({ searchParams }: Pick<PageProps<"/dashboard/bantuan/ba
             {CATEGORIES.map((c) => (
               <label
                 key={c}
-                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-body has-[:checked]:border-primary has-[:checked]:bg-secondary"
+                className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border-2 border-border px-3 py-2 text-body transition-colors hover:border-primary/60 has-[:checked]:border-hijau-kedai has-[:checked]:bg-secondary has-[:checked]:font-semibold"
               >
                 <input
                   type="radio"
