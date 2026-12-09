@@ -57,21 +57,21 @@ Aturan tambahan yang dijaga runtime:
 
 ## Peta domain backend (`src/server`)
 
-| Domain                                               | Isi utama                                                                                                   |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `auth/`                                              | Sesi, izin per role (`permissions.ts`), 2FA, re-auth, rate limit, token, registrasi & reset (`accounts.ts`) |
-| `catalog/`                                           | Sinkron HStockPlus, harga berjenjang, kurs, lokalisasi AI, query katalog publik & admin                     |
-| `wallet/`                                            | Ledger (`postToWallet`), deposit/refund/adjustment (`operations.ts`), rekonsiliasi, query                   |
-| `payment/`                                           | Adapter QRISGate & tiruan, webhook HMAC, deposit, query pembayaran admin                                    |
-| `orders/`                                            | Checkout, pengiriman ke supplier, data terenkripsi, refund maker-checker, query                             |
-| `supplier/`                                          | Adapter HStockPlus & tiruan                                                                                 |
-| `support/`                                           | Tiket                                                                                                       |
-| `content/`                                           | Blog & FAQ                                                                                                  |
-| `admin/`                                             | Ringkasan, metrik, pelanggan                                                                                |
-| `ops/`                                               | Maintenance, alert, soft launch, hypercare, SiteSetting, health                                             |
-| `observability/`                                     | Logger, redaksi, query log admin                                                                            |
-| `crypto/`, `security/`, `email/`, `seo/`             | Enkripsi AES-GCM, Turnstile, email Resend, JSON-LD                                                          |
-| `db.ts`, `env.ts`, `audit.ts`, `jobs.ts`, `lease.ts` | Prisma client, env tervalidasi, AuditLog, JobRun, kunci lease                                               |
+| Domain                                               | Isi utama                                                                                                                                                                          |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth/`                                              | Sesi, izin per role (`permissions.ts`), 2FA, re-auth, rate limit, token, registrasi & reset (`accounts.ts`)                                                                        |
+| `catalog/`                                           | Sinkron HStockPlus, harga berjenjang, kurs, edit konten produk, query katalog publik Sinkron HStockPlus, harga berjenjang, kurs, lokalisasi AI, query katalog publik & admin admin |
+| `wallet/`                                            | Ledger (`postToWallet`), deposit/refund/adjustment (`operations.ts`), rekonsiliasi, query                                                                                          |
+| `payment/`                                           | Adapter QRISGate & tiruan, webhook HMAC, deposit, query pembayaran admin                                                                                                           |
+| `orders/`                                            | Checkout, pengiriman ke supplier, data terenkripsi, refund maker-checker, query                                                                                                    |
+| `supplier/`                                          | Adapter HStockPlus & tiruan                                                                                                                                                        |
+| `support/`                                           | Tiket                                                                                                                                                                              |
+| `content/`                                           | Blog & FAQ                                                                                                                                                                         |
+| `admin/`                                             | Ringkasan, metrik, pelanggan                                                                                                                                                       |
+| `ops/`                                               | Maintenance, alert, soft launch, hypercare, SiteSetting, health                                                                                                                    |
+| `observability/`                                     | Logger, redaksi, query log admin                                                                                                                                                   |
+| `crypto/`, `security/`, `email/`, `seo/`             | Enkripsi AES-GCM, Turnstile, email Resend, JSON-LD                                                                                                                                 |
+| `db.ts`, `env.ts`, `audit.ts`, `jobs.ts`, `lease.ts` | Prisma client, env tervalidasi, AuditLog, JobRun, kunci lease                                                                                                                      |
 
 `src/shared`: `utils.ts` (`cn`), `format.ts` (Rupiah & tanggal WIB), `support/rules.ts`,
 `orders/account-format.ts`.

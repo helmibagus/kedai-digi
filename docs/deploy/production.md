@@ -65,9 +65,8 @@ Dokumen ini untuk peluncuran pertama dan setiap rilis berikutnya. Semua perubaha
 
 ## 5. Cron (vercel.json)
 
-| Path                          | Jadwal (UTC)  | WIB   |
-| ----------------------------- | ------------- | ----- |
-| `/api/cron/sync-products`     | `0 20 * * *`  | 03.00 |
-| `/api/cron/localize-products` | `30 20 * * *` | 03.30 |
+| Path                      | Jadwal (UTC) | WIB   |
+| ------------------------- | ------------ | ----- |
+| `/api/cron/sync-products` | `0 20 * * *` | 03.00 |
 
 Paket Hobby hanya mengizinkan cron harian. Sinkronisasi status pesanan juga berjalan saat halaman pesanan dibuka dan dari antrean admin. Jika volume naik, pindah ke Pro agar cron bisa per 5–15 menit.

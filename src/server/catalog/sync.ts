@@ -222,7 +222,7 @@ async function syncItem(
 
   // Konten tampil (nama/deskripsi):
   // - SUPPLIER: ikut teks supplier selama produk belum dipublikasikan (DRAFT).
-  // - AI: teks supplier berubah → kembali ke SUPPLIER agar diterjemahkan ulang.
+  // - AI (data lama, fitur AI sudah dihapus): teks supplier berubah → kembali ke SUPPLIER.
   // - MANUAL: suntingan admin tidak pernah ditimpa; admin diberi catatan bila teks supplier berubah.
   const supplierTextChanged =
     product?.localizedFromHash != null && product.localizedFromHash !== decision.contentHash;
