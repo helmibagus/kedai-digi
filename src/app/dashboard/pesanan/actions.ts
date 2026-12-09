@@ -5,6 +5,8 @@ import { z } from "zod";
 import { hit, RATE_LIMITS } from "@/server/auth/rate-limit";
 import { requireUser } from "@/server/auth/session";
 import { getLogger } from "@/server/observability/logger";
+import { redirect } from "next/navigation";
+import { cancelDirectOrder } from "@/server/orders/direct-qris";
 import { DeliveryAccessError, revealDelivery } from "@/server/orders/delivery";
 
 const log = getLogger({ module: "delivery-reveal" });
@@ -34,4 +36,13 @@ export async function revealDeliveryAction(orderItemId: string): Promise<RevealR
     log.error({ err: error, orderItemId }, "gagal membuka data pesanan");
     return { ok: false, error: "Data tidak bisa dibuka. Coba lagi atau hubungi CS." };
   }
+}
+
+/** Batalkan pesanan QRIS langsung yang belum dibayar (tagihan QRIS-nya ikut dibatalkan). */
+export async function cancelQrisOrderAction(formData: FormData) {
+  const user = await requireUser("/dashboard/pesanan");
+  const orderNumber = String(formData.get("orderNumber") ?? "");
+  if (!/^KD-\d{6}-[A-Z2-9]{6}$/.test(orderNumber)) redirect("/dashboard/pesanan");
+  await cancelDirectOrder(orderNumber, user.id);
+  redirect(`/dashboard/pesanan/${orderNumber}`);
 }

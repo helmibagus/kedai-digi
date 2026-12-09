@@ -6,7 +6,9 @@ import { hit } from "@/server/auth/rate-limit";
 import { getLogger } from "@/server/observability/logger";
 import { sendAdminAlert } from "@/server/ops/alerts";
 import { getPaymentConfig } from "@/server/wallet/config";
+import { settleDirectOrder } from "@/server/orders/direct-qris";
 import { creditDeposit, reverseDeposit } from "@/server/wallet/operations";
+import { cancelUnpaidOrders } from "./deposits";
 import { getPaymentAdapterByCode } from "./registry";
 import { transitionFor } from "./status";
 import type { PaymentAdapter, PaymentEvent } from "./types";
@@ -158,6 +160,11 @@ async function applyEvent(provider: string, event: PaymentEvent): Promise<Applie
           where: { paymentId: payment.id, status: { in: ["PENDING", "WAITING_PAYMENT"] } },
           data: { status: event.type === "expired" ? "EXPIRED" : "FAILED" },
         });
+        await cancelUnpaidOrders(
+          tx,
+          [payment.id],
+          event.type === "expired" ? "Waktu pembayaran QRIS habis" : "Pembayaran QRIS dibatalkan gateway",
+        );
       }
     }
     return t;
@@ -173,6 +180,15 @@ async function applyEvent(provider: string, event: PaymentEvent): Promise<Applie
     if (credit.status === "needs_review") {
       await db.payment.update({ where: { id: payment.id }, data: { reviewFlag: true } });
       log.warn({ depositId, reason: credit.reason }, "pembayaran masuk antrean review");
+    }
+    if (credit.status === "credited" || credit.status === "already_credited") {
+      // QRIS langsung: saldo dari pembayaran ini langsung dipakai untuk pesanannya. Idempoten;
+      // gagal di sini tidak menggagalkan webhook (uang sudah aman sebagai saldo).
+      try {
+        await settleDirectOrder(payment.id);
+      } catch (error) {
+        log.error({ err: error, paymentId: payment.id }, "penyelesaian pesanan QRIS gagal");
+      }
     }
     return { result: credit.status, paymentId: payment.id };
   }

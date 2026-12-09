@@ -31,7 +31,7 @@ export function SearchBar({
         type="search"
         defaultValue={defaultValue}
         maxLength={80}
-        placeholder="Cari Netflix, diamond, voucher…"
+        placeholder="Cari Gmail, Telegram…"
         className={cn(
           "w-full rounded-md border border-input bg-card pl-10 pr-24 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
           size === "lg" ? "h-12 text-body" : "h-11 text-body",

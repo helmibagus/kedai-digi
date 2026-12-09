@@ -1,0 +1,48 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { cn } from "@/shared/utils";
+
+/** Halaman aktif: sama persis untuk akar area (/admin, /dashboard), awalan untuk sisanya. */
+export function isActivePath(pathname: string, href: string, root: string) {
+  return href === root ? pathname === root : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Link navigasi dengan penanda halaman aktif (aria-current) untuk sidebar & tab akun. */
+export function NavLink({
+  href,
+  root,
+  variant,
+  children,
+}: {
+  href: string;
+  root: string;
+  variant: "side" | "tab";
+  children: ReactNode;
+}) {
+  const active = isActivePath(usePathname(), href, root);
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ring",
+        variant === "side"
+          ? "flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-label font-medium"
+          : "inline-flex min-h-11 items-center gap-2 border-b-2 px-3 py-2 text-label",
+        variant === "side" &&
+          (active
+            ? "bg-primary text-primary-foreground"
+            : "text-muted-foreground hover:bg-secondary hover:text-foreground"),
+        variant === "tab" &&
+          (active
+            ? "border-primary text-foreground"
+            : "border-transparent text-muted-foreground hover:border-primary/50 hover:text-foreground"),
+      )}
+    >
+      {children}
+    </Link>
+  );
+}

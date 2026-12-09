@@ -241,4 +241,231 @@ describe.skipIf(!url)("orders (database)", () => {
     expect(await place(u.id, 11)).toMatchObject({ ok: false, code: "invalid_quantity" });
     expect(await balanceOf(u.id)).toBe(10_000n);
   });
+  /** Riwayat belanja selesai senilai `amount` (satu item) untuk menaikkan level. */
+  const history = async (userId: string, amount: bigint, status: "COMPLETED" | "FAILED" = "COMPLETED") => {
+    const product = await db.product.findUniqueOrThrow({ where: { slug } });
+    return db.order.create({
+      data: {
+        orderNumber: `KD-H${randomUUID().slice(0, 8)}`,
+        userId,
+        status,
+        paymentMethod: "WALLET",
+        totalAmount: amount,
+        idempotencyKey: randomUUID(),
+        items: {
+          create: {
+            productId: product.id,
+            productName: "Riwayat",
+            quantity: 1,
+            unitPrice: amount,
+            supplierCost: 0n,
+            status,
+          },
+        },
+      },
+      include: { items: true },
+    });
+  };
+
+  it("applies the buyer level discount server-side and records it on the order & invoice", async () => {
+    behaviour.place = "ok";
+    const loyalty = await import("@/server/account/loyalty");
+    const u = await customer(50_000n);
+    await history(u.id, 600_000n); // Level 2 → 2%
+    await history(u.id, 5_000_000n, "FAILED"); // gagal: tidak dihitung
+    expect(await loyalty.getNetSpent(u.id)).toBe(600_000n);
+
+    const quote = await checkout.getCheckoutQuote(slug);
+    if (typeof quote === "string") throw new Error(quote);
+    const price = await checkout.priceForUser(quote, u.id);
+    expect(price).toMatchObject({ listUnitPrice: 10_000n, unitPrice: 9_800n, level: 2, discountBps: 200 });
+
+    // Harga yang dilihat berbeda dengan perhitungan server → ditolak, saldo utuh.
+    expect(
+      await checkout.placeWalletOrder({
+        userId: u.id,
+        slug,
+        quantity: 1,
+        expectedUnitPrice: 10_000n,
+        expectedPaidUnitPrice: 10_000n,
+        idempotencyKey: randomUUID(),
+      }),
+    ).toMatchObject({ ok: false, code: "price_changed" });
+    expect(await balanceOf(u.id)).toBe(50_000n);
+
+    const r = await checkout.placeWalletOrder({
+      userId: u.id,
+      slug,
+      quantity: 2,
+      expectedUnitPrice: 10_000n,
+      expectedPaidUnitPrice: 9_800n,
+      idempotencyKey: randomUUID(),
+    });
+    if (!r.ok) throw new Error(r.code);
+    const o = await order(r.orderNumber);
+    expect(o).toMatchObject({ totalAmount: 19_600n, discountAmount: 400n, loyaltyLevel: 2 });
+    expect(o.items[0]).toMatchObject({ unitPrice: 9_800n, listUnitPrice: 10_000n });
+    expect(o.invoice).toMatchObject({ subtotal: 20_000n, discountAmount: 400n, total: 19_600n });
+    expect(await balanceOf(u.id)).toBe(30_400n);
+  });
+
+  it("refunds reduce the net spend and the discount never goes below cost + minimum margin", async () => {
+    const loyalty = await import("@/server/account/loyalty");
+    const u = await customer(0n);
+    const h = await history(u.id, 300_000n);
+    await db.refund.create({
+      data: {
+        orderItemId: h.items[0]!.id,
+        amount: 150_000n,
+        reason: "uji",
+        type: "MANUAL",
+        status: "COMPLETED",
+        referenceKey: `itest:${randomUUID()}`,
+      },
+    });
+    expect(await loyalty.getNetSpent(u.id)).toBe(150_000n);
+    expect((await loyalty.getUserLoyalty(u.id)).current.level).toBe(0);
+
+    // Admin menaikkan diskon ke 20%: modal 7.500 + margin minimum 500 = batas 8.000.
+    const admin = await db.user.create({ data: { email: `a-${randomUUID()}@test.local`, role: "SUPER_ADMIN" } });
+    await loyalty.saveLoyaltyConfig(
+      { enabled: true, levels: [{ level: 1, name: "Uji", minSpent: 1n, discountBps: 2_000 }] },
+      admin.id,
+    );
+    try {
+      const quote = await checkout.getCheckoutQuote(slug);
+      if (typeof quote === "string") throw new Error(quote);
+      expect((await checkout.priceForUser(quote, u.id)).unitPrice).toBe(8_000n);
+
+      await loyalty.saveLoyaltyConfig(
+        { enabled: false, levels: [{ level: 1, name: "Uji", minSpent: 1n, discountBps: 2_000 }] },
+        admin.id,
+      );
+      expect((await checkout.priceForUser(quote, u.id)).unitPrice).toBe(10_000n);
+    } finally {
+      await db.siteSetting.delete({ where: { key: loyalty.LOYALTY_SETTING_KEY } });
+    }
+  });
+  describe("QRIS langsung", () => {
+    let direct: typeof import("@/server/orders/direct-qris");
+    let deposits: typeof import("@/server/payment/deposits");
+    let mock: typeof import("@/server/payment/mock");
+    let webhook: typeof import("@/server/payment/webhook");
+
+    beforeAll(async () => {
+      direct = await import("@/server/orders/direct-qris");
+      deposits = await import("@/server/payment/deposits");
+      mock = await import("@/server/payment/mock");
+      webhook = await import("@/server/payment/webhook");
+      const value = {
+        qrisEnabled: true,
+        minDeposit: "10000",
+        maxDeposit: "1000000",
+        dailyMaxPerUser: "5000000",
+        maxOpenPerUser: 5,
+        feePerTransaction: "0",
+        expirationMinutes: 30,
+      };
+      await db.siteSetting.upsert({ where: { key: "payment" }, create: { key: "payment", value }, update: { value } });
+    });
+
+    const start = (userId: string, quantity = 2, key = randomUUID()) =>
+      direct.createDirectQrisOrder({
+        userId,
+        customerName: "Uji",
+        slug,
+        quantity,
+        expectedUnitPrice: 10_000n,
+        idempotencyKey: key,
+      });
+    const pay = (p: { providerReference: string | null; reference: string; amount: bigint }, deliveryId: string) => {
+      const { rawBody, headers } = mock.buildSignedWebhook(
+        {
+          event: "payment.paid",
+          transaction_id: p.providerReference!,
+          external_order_id: p.reference,
+          total_amount: Number(p.amount),
+          paid_at: new Date().toISOString(),
+        },
+        { deliveryId },
+      );
+      return webhook.handlePaymentWebhook("mock", rawBody, headers);
+    };
+    const withPayment = (orderNumber: string) =>
+      db.order.findUniqueOrThrow({
+        where: { orderNumber },
+        include: { items: true, invoice: true, payment: { include: { deposit: true } } },
+      });
+
+    it("creates an unpaid order with a QRIS bill, then pays it once via the webhook", async () => {
+      behaviour.place = "ok";
+      behaviour.stock = 100;
+      behaviour.status = (qty) => ({
+        state: "completed",
+        rawStatus: "Completed",
+        remains: 0,
+        accounts: Array.from({ length: qty }, (_, i) => `qris${i}@mail.test:Rahasia-${i}`),
+        files: [],
+      });
+      const u = await customer(0n);
+      const key = randomUUID();
+      const r = await start(u.id, 2, key);
+      if (!r.ok) throw new Error(r.code);
+      expect(await start(u.id, 2, key)).toEqual({ ok: true, orderNumber: r.orderNumber, reused: true });
+
+      let o = await withPayment(r.orderNumber);
+      expect(o).toMatchObject({ status: "PENDING_PAYMENT", paymentMethod: "DIRECT_QRIS", totalAmount: 20_000n, invoice: null });
+      expect(o.items[0]!.status).toBe("PENDING_PAYMENT");
+      const p = o.payment!;
+      expect(p.status).toBe("WAITING_PAYMENT");
+      expect(p.amount).toBe(20_000n + p.uniqueCode);
+
+      expect((await pay(p, "q-1")).body.result).toBe("credited");
+      expect((await pay(p, "q-2")).body.result).toBe("already_credited");
+
+      o = await withPayment(r.orderNumber);
+      expect(o.status === "PROCESSING" || o.status === "COMPLETED").toBe(true);
+      expect(o.invoice).toMatchObject({ subtotal: 20_000n, total: 20_000n });
+      // Kode unik tinggal sebagai saldo; pembelian dipotong tepat sekali.
+      expect(await balanceOf(u.id)).toBe(p.uniqueCode);
+      const purchases = await db.walletTransaction.count({
+        where: { type: "PURCHASE", referenceType: "Order", referenceId: o.id },
+      });
+      expect(purchases).toBe(1);
+
+      await fulfillment.syncOrderItem(o.items[0]!.id, { force: true });
+      expect((await order(r.orderNumber)).status).toBe("COMPLETED");
+    });
+
+    it("cancels the order when the bill expires or the buyer cancels", async () => {
+      const u = await customer(0n);
+      const a = await start(u.id);
+      const b = await start(u.id);
+      if (!a.ok || !b.ok) throw new Error("start failed");
+
+      expect(await direct.cancelDirectOrder(b.orderNumber, u.id)).toBe(true);
+      const cancelled = await withPayment(b.orderNumber);
+      expect(cancelled.status).toBe("CANCELLED");
+      expect(cancelled.payment!.deposit!.status).toBe("CANCELLED");
+
+      const pa = (await withPayment(a.orderNumber)).payment!;
+      await deposits.expireStaleDeposits({ userId: u.id, now: new Date(pa.expiresAt!.getTime() + 11 * 60_000) });
+      const expired = await withPayment(a.orderNumber);
+      expect(expired.status).toBe("CANCELLED");
+      expect(expired.items[0]!.status).toBe("CANCELLED");
+
+      // Dibayar setelah dibatalkan → tidak memotong untuk pesanan; masuk antrean review.
+      expect((await pay(expired.payment!, "late-1")).body.result).toBe("needs_review");
+      expect((await withPayment(a.orderNumber)).status).toBe("CANCELLED");
+      expect(await balanceOf(u.id)).toBe(0n);
+    });
+
+    it("only allows QRIS within the deposit limits", () => {
+      const c = { qrisEnabled: true, minDeposit: 10_000n, maxDeposit: 1_000_000n };
+      expect(direct.qrisAllowedFor(9_999n, c)).toBe(false);
+      expect(direct.qrisAllowedFor(10_000n, c)).toBe(true);
+      expect(direct.qrisAllowedFor(1_000_001n, c)).toBe(false);
+      expect(direct.qrisAllowedFor(50_000n, { ...c, qrisEnabled: false })).toBe(false);
+    });
+  });
 });

@@ -14,18 +14,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ComponentType } from "react";
-import { StockPill } from "@/components/catalog/product-card";
+import { ProductGrid, StockPill } from "@/components/catalog/product-card";
 import { ProductLogo } from "@/components/catalog/product-logo";
 import { Breadcrumbs, Storefront } from "@/components/catalog/storefront";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { activeDiscountBps, getPublicLoyaltyConfig, getUserLoyalty, levelPricesFor } from "@/server/account/loyalty";
+import { getCurrentUser } from "@/server/auth/session";
 import { publicSiteUrl } from "@/server/brand";
 import { getLiveStock } from "@/server/catalog/live-stock";
 import { presentCategory, presentName, presentProduct } from "@/server/catalog/present";
-import { getPublicProduct } from "@/server/catalog/queries";
+import { getPublicProduct, listRelatedProducts } from "@/server/catalog/queries";
 import { plainSummary, sanitizeDescription } from "@/server/catalog/rich-text";
 import { formatRupiah } from "@/shared/format";
+import { formatPercentBps } from "@/shared/loyalty";
+import { connection } from "next/server";
 
 const DELIVERY = {
   CODE: {
@@ -219,6 +223,11 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
                 <StockPill stock={0} />
               )}
             </div>
+            {source ? (
+              <Suspense fallback={<div className="h-10" aria-hidden="true" />}>
+                <LevelPriceHint productId={product.id} sellingPrice={product.sellingPrice} />
+              </Suspense>
+            ) : null}
             {!source ? (
               <p className="rounded-md bg-muted px-3 py-2 text-caption text-muted-foreground">
                 Stok sedang habis di penyedia. Halaman ini tetap ada; cek lagi nanti atau lihat produk serupa
@@ -280,8 +289,103 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
           </dl>
         </aside>
       </div>
+
+      {product.category ? (
+        <Suspense fallback={null}>
+          <Related categorySlug={product.category.slug} excludeSlug={product.slug} category={category} />
+        </Suspense>
+      ) : null}
+
+      {/* Ponsel: bilah beli menempel di bawah agar tombol selalu terjangkau saat menggulir. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-4 py-3 shadow-angkat backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-caption text-muted-foreground">{title}</p>
+            <p className="text-h3 text-primary tabular-nums">{formatRupiah(product.sellingPrice)}</p>
+          </div>
+          {source ? (
+            <Button asChild size="lg">
+              <Link href={`/checkout/${product.slug}?jumlah=${product.minQty}`}>Beli sekarang</Link>
+            </Button>
+          ) : (
+            <Button size="lg" disabled>
+              Stok habis
+            </Button>
+          )}
+        </div>
+      </div>
+      <div aria-hidden="true" className="h-20 lg:hidden" />
     </>
   );
+}
+
+async function Related({
+  categorySlug,
+  excludeSlug,
+  category,
+}: {
+  categorySlug: string;
+  excludeSlug: string;
+  category: string | null;
+}) {
+  const items = await listRelatedProducts(categorySlug, excludeSlug);
+  if (!items.length) return null;
+  return (
+    <section aria-labelledby="terkait" className="flex flex-col gap-4 border-t border-border pt-8">
+      <div className="flex items-end justify-between gap-4">
+        <h2 id="terkait" className="text-h2">
+          Produk lain di {category ?? "kategori ini"}
+        </h2>
+        <Link href={`/kategori/${categorySlug}`} className="text-label text-primary hover:underline">
+          Lihat semua
+        </Link>
+      </div>
+      <ProductGrid products={items} />
+    </section>
+  );
+}
+
+/**
+ * Harga sesuai level pembeli yang sedang login (dirender saat request, halaman tetap PPR).
+ * Tamu melihat ajakan singkat ke penjelasan level di beranda.
+ */
+async function LevelPriceHint({ productId, sellingPrice }: { productId: string; sellingPrice: bigint }) {
+  await connection();
+  const user = await getCurrentUser();
+  if (!user) {
+    const config = await getPublicLoyaltyConfig();
+    const top = config.levels.at(-1);
+    if (!config.enabled || !top) return null;
+    return (
+      <p className="text-caption text-muted-foreground">
+        Pembeli langganan dapat diskon sampai {formatPercentBps(top.discountBps)}.{" "}
+        <Link href="/#level" className="font-semibold text-primary hover:underline">
+          Cara naik level
+        </Link>
+      </p>
+    );
+  }
+  const loyalty = await getUserLoyalty(user.id);
+  const bps = activeDiscountBps(loyalty);
+  const price = (await levelPricesFor([{ id: productId, sellingPrice }], bps)).get(productId);
+  if (price !== undefined) {
+    return (
+      <p className="rounded-md bg-secondary px-3 py-2 text-body">
+        Harga level {loyalty.current.name} kamu:{" "}
+        <strong className="text-primary tabular-nums">{formatRupiah(price)}</strong>{" "}
+        <span className="text-caption text-muted-foreground">(hemat {formatRupiah(sellingPrice - price)})</span>
+      </p>
+    );
+  }
+  if (loyalty.next && loyalty.enabled) {
+    return (
+      <p className="text-caption text-muted-foreground">
+        Belanja {formatRupiah(loyalty.toNext)} lagi untuk level {loyalty.next.name}, diskon{" "}
+        {formatPercentBps(loyalty.next.discountBps)} semua produk.
+      </p>
+    );
+  }
+  return null;
 }
 
 /** Stok terkini dari supplier (cache ±1 menit); fallback ke stok sinkron terakhir. */

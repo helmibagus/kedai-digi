@@ -93,7 +93,16 @@ export function StockPill({ stock, className }: { stock: number | null | undefin
   );
 }
 
-export function ProductCard({ product, priority }: { product: ProductCardData; priority?: boolean }) {
+export function ProductCard({
+  product,
+  priority,
+  levelPrice,
+}: {
+  product: ProductCardData;
+  priority?: boolean;
+  /** Harga setelah potongan level pembeli yang sedang login (bila ada). */
+  levelPrice?: bigint;
+}) {
   const { title, tags } = presentProduct(product);
   const category = product.category ? presentCategory(product.category.name) : null;
   const stock = product.supplierProducts[0]?.stock;
@@ -103,7 +112,7 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
       href={`/produk/${product.slug}`}
       prefetch={priority ? true : undefined}
       title={title}
-      className="group flex h-full flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-kartu sm:p-4 transition-shadow hover:shadow-angkat focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="group flex h-full cursor-pointer flex-col gap-3 rounded-lg border border-border bg-card p-3 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-4"
     >
       {product.imageUrl?.startsWith("/") ? (
         <ProductThumb
@@ -150,7 +159,17 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
         </ul>
       ) : null}
       <div className="mt-auto flex flex-col gap-1 border-t border-border pt-3 sm:flex-row sm:items-end sm:justify-between sm:gap-2">
-        <p className="text-harga text-foreground">{formatRupiah(product.sellingPrice)}</p>
+        {levelPrice !== undefined && levelPrice < product.sellingPrice ? (
+          <p className="flex flex-col">
+            <s className="text-caption text-muted-foreground tabular-nums">{formatRupiah(product.sellingPrice)}</s>
+            <span className="text-harga text-primary tabular-nums">
+              <span className="sr-only">Harga levelmu </span>
+              {formatRupiah(levelPrice)}
+            </span>
+          </p>
+        ) : (
+          <p className="text-harga text-foreground">{formatRupiah(product.sellingPrice)}</p>
+        )}
         <StockPill stock={stock} className="whitespace-nowrap sm:pb-1" />
       </div>
     </Link>
@@ -160,16 +179,31 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
 export function ProductGrid({
   products,
   priorityCount = 0,
+  layout = "grid",
+  levelPrices,
 }: {
   products: ProductCardData[];
   priorityCount?: number;
+  levelPrices?: Map<string, bigint>;
+  /** "rail": di layar kecil jadi rel geser horizontal (snap), di sm+ tetap grid. */
+  layout?: "grid" | "rail";
 }) {
+  const rail = layout === "rail";
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+    <ul
+      className={
+        rail
+          ? "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-3 [scrollbar-width:thin] sm:mx-0 sm:grid sm:snap-none sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4"
+          : "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
+      }
+    >
       {products.map((p, i) => (
-        <li key={p.id} className="flex">
+        <li
+          key={p.id}
+          className={rail ? "flex w-[72%] shrink-0 snap-start sm:w-auto" : "flex"}
+        >
           <div className="flex w-full [&>a]:w-full">
-            <ProductCard product={p} priority={i < priorityCount} />
+            <ProductCard product={p} priority={i < priorityCount} levelPrice={levelPrices?.get(p.id)} />
           </div>
         </li>
       ))}

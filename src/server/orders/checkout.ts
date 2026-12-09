@@ -1,11 +1,14 @@
 import "server-only";
 import { Prisma } from "@/generated/prisma/client";
+import { activeDiscountBps, getUserLoyalty } from "@/server/account/loyalty";
 import { publicWhere } from "@/server/catalog/queries";
+import { getPricingConfig } from "@/server/catalog/settings";
 import { db } from "@/server/db";
 import { getLogger } from "@/server/observability/logger";
 import { getMaintenance } from "@/server/ops/settings";
 import { getSupplierAdapterByCode } from "@/server/supplier/registry";
 import { InsufficientBalanceError, postToWallet, WalletFrozenError } from "@/server/wallet/ledger";
+import { levelUnitPrice } from "@/shared/loyalty";
 import { invoiceNumberFor, newOrderNumber } from "./rules";
 
 const log = getLogger({ module: "checkout" });
@@ -85,6 +88,84 @@ export async function getCheckoutQuote(slug: string): Promise<CheckoutQuote | Qu
   };
 }
 
+export type UserPrice = {
+  /** Harga normal per item. */
+  listUnitPrice: bigint;
+  /** Harga per item untuk pembeli ini (setelah potongan level). */
+  unitPrice: bigint;
+  level: number;
+  levelName: string;
+  discountBps: number;
+};
+
+/**
+ * Harga per item untuk pembeli tertentu: harga normal dikurangi potongan levelnya, tidak
+ * pernah di bawah modal + margin minimum (pengaturan harga).
+ */
+export async function priceForUser(quote: Pick<CheckoutQuote, "unitPrice" | "costIdr">, userId: string): Promise<UserPrice> {
+  const [loyalty, pricing] = await Promise.all([getUserLoyalty(userId), getPricingConfig()]);
+  const discountBps = activeDiscountBps(loyalty);
+  const unitPrice = levelUnitPrice(quote.unitPrice, discountBps, quote.costIdr + pricing.minMargin);
+  return {
+    listUnitPrice: quote.unitPrice,
+    unitPrice,
+    level: unitPrice < quote.unitPrice ? loyalty.current.level : 0,
+    levelName: loyalty.current.name,
+    discountBps,
+  };
+}
+
+export type PreparedOrder = {
+  quote: CheckoutQuote;
+  price: UserPrice;
+  quantity: number;
+  subtotal: bigint;
+  total: bigint;
+  discount: bigint;
+};
+
+export type PrepareProblem = "unavailable" | "price_changed" | "invalid_quantity" | "out_of_stock" | "maintenance";
+
+/**
+ * Pemeriksaan bersama sebelum pesanan dibuat (bayar saldo maupun QRIS langsung): maintenance,
+ * produk masih dijual, harga yang dilihat pelanggan sama dengan harga server (termasuk
+ * potongan level), jumlah dalam batas, dan stok realtime bila supplier mendukung.
+ */
+export async function prepareOrder(input: {
+  userId: string;
+  slug: string;
+  quantity: number;
+  expectedUnitPrice: bigint;
+  expectedPaidUnitPrice?: bigint;
+}): Promise<PreparedOrder | PrepareProblem> {
+  if ((await getMaintenance()).enabled) return "maintenance";
+  const quote = await getCheckoutQuote(input.slug);
+  if (typeof quote === "string") return quote === "price_review" ? "price_changed" : "unavailable";
+  if (quote.unitPrice !== input.expectedUnitPrice) return "price_changed";
+  const price = await priceForUser(quote, input.userId);
+  if (input.expectedPaidUnitPrice !== undefined && price.unitPrice !== input.expectedPaidUnitPrice)
+    return "price_changed";
+  if (!Number.isInteger(input.quantity) || input.quantity < quote.minQty || input.quantity > quote.maxQty)
+    return "invalid_quantity";
+
+  // Stok realtime (bila supplier mendukung). Gagal cek stok tidak menghentikan pembelian:
+  // supplier tetap menolak bila habis, dan dana otomatis dikembalikan ke saldo.
+  const adapter = getSupplierAdapterByCode(quote.supplierCode);
+  if (!adapter?.placeOrder) return "unavailable";
+  if (adapter.getStock) {
+    try {
+      const live = await adapter.getStock(quote.externalId);
+      if (!live.available || live.stock < input.quantity) return "out_of_stock";
+    } catch (error) {
+      log.warn({ err: error, slug: input.slug }, "cek stok gagal, lanjut checkout");
+    }
+  }
+  const qty = BigInt(input.quantity);
+  const subtotal = quote.unitPrice * qty;
+  const total = price.unitPrice * qty;
+  return { quote, price, quantity: input.quantity, subtotal, total, discount: subtotal - total };
+}
+
 export type PlaceOrderResult =
   | { ok: true; orderNumber: string; orderId: string; supplierOrderId: string | null; reused: boolean }
   | { ok: false; code: "insufficient_balance"; shortBy: bigint }
@@ -106,8 +187,13 @@ export async function placeWalletOrder(input: {
   userId: string;
   slug: string;
   quantity: number;
-  /** Harga per item yang dilihat pelanggan; beda dengan harga sekarang → tolak. */
+  /** Harga normal per item yang dilihat pelanggan; beda dengan harga sekarang → tolak. */
   expectedUnitPrice: bigint;
+  /**
+   * Harga per item setelah potongan level yang dilihat pelanggan. Bila diisi dan berbeda
+   * dengan perhitungan server saat ini → tolak, supaya yang dibayar sama dengan yang dilihat.
+   */
+  expectedPaidUnitPrice?: bigint;
   idempotencyKey: string;
 }): Promise<PlaceOrderResult> {
   const existing = await db.order.findUnique({
@@ -123,29 +209,10 @@ export async function placeWalletOrder(input: {
       reused: true,
     };
   if (existing) return { ok: false, code: "unavailable" };
-  if ((await getMaintenance()).enabled) return { ok: false, code: "maintenance" };
 
-  const quote = await getCheckoutQuote(input.slug);
-  if (typeof quote === "string")
-    return { ok: false, code: quote === "price_review" ? "price_changed" : "unavailable" };
-  if (quote.unitPrice !== input.expectedUnitPrice) return { ok: false, code: "price_changed" };
-  if (!Number.isInteger(input.quantity) || input.quantity < quote.minQty || input.quantity > quote.maxQty)
-    return { ok: false, code: "invalid_quantity" };
-
-  // Stok realtime (bila supplier mendukung). Gagal cek stok tidak menghentikan pembelian:
-  // supplier tetap menolak bila habis, dan saldo otomatis dikembalikan.
-  const adapter = getSupplierAdapterByCode(quote.supplierCode);
-  if (!adapter?.placeOrder) return { ok: false, code: "unavailable" };
-  if (adapter.getStock) {
-    try {
-      const live = await adapter.getStock(quote.externalId);
-      if (!live.available || live.stock < input.quantity) return { ok: false, code: "out_of_stock" };
-    } catch (error) {
-      log.warn({ err: error, slug: input.slug }, "cek stok gagal, lanjut checkout");
-    }
-  }
-
-  const total = quote.unitPrice * BigInt(input.quantity);
+  const prepared = await prepareOrder(input);
+  if (typeof prepared === "string") return { ok: false, code: prepared };
+  const { quote, price, subtotal, total, discount } = prepared;
   const orderNumber = newOrderNumber();
   try {
     const created = await db.$transaction(async (tx) => {
@@ -156,6 +223,8 @@ export async function placeWalletOrder(input: {
           status: "PROCESSING",
           paymentMethod: "WALLET",
           totalAmount: total,
+          loyaltyLevel: price.level,
+          discountAmount: discount,
           idempotencyKey: input.idempotencyKey,
         },
       });
@@ -166,7 +235,8 @@ export async function placeWalletOrder(input: {
           supplierProductId: quote.supplierProductId,
           productName: quote.name.slice(0, 200),
           quantity: input.quantity,
-          unitPrice: quote.unitPrice,
+          unitPrice: price.unitPrice,
+          listUnitPrice: discount > 0n ? quote.unitPrice : null,
           supplierCost: quote.costIdr * BigInt(input.quantity),
           status: "PROCESSING",
         },
@@ -185,13 +255,19 @@ export async function placeWalletOrder(input: {
         data: { supplierId: quote.supplierId, orderItemId: item.id, status: "QUEUED" },
       });
       await tx.invoice.create({
-        data: { invoiceNumber: invoiceNumberFor(orderNumber), orderId: order.id, subtotal: total, total },
+        data: {
+          invoiceNumber: invoiceNumberFor(orderNumber),
+          orderId: order.id,
+          subtotal,
+          discountAmount: discount,
+          total,
+        },
       });
       await tx.orderStatusHistory.create({
         data: {
           orderId: order.id,
           toStatus: "PROCESSING",
-          note: "Dibayar dengan saldo",
+          note: discount > 0n ? `Dibayar dengan saldo, potongan level ${price.level}` : "Dibayar dengan saldo",
           actorId: input.userId,
         },
       });

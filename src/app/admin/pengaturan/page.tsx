@@ -5,6 +5,7 @@ import { ReauthFields } from "@/components/admin/reauth-fields";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { getLoyaltyConfig } from "@/server/account/loyalty";
 import { requirePermission } from "@/server/auth/session";
 import { env } from "@/server/env";
 import { getBusinessUncached } from "@/server/legal/business";
@@ -17,6 +18,7 @@ import {
   saveBlocklistAction,
   saveBusinessAction,
   saveLaunchSettingsAction,
+  saveLoyaltyAction,
   saveOpsSettingsAction,
   testAlertAction,
 } from "./actions";
@@ -50,6 +52,8 @@ const MESSAGES: Record<string, { tone: "success" | "warning"; text: string }> = 
     text: "Daftar blokir disimpan. Berlaku paling lambat beberapa menit.",
   },
   "blokir-tidak-valid": { tone: "warning", text: "Ada entri yang tidak valid:" },
+  "level-disimpan": { tone: "success", text: "Level pembeli disimpan. Berlaku untuk checkout berikutnya." },
+  "level-tidak-valid": { tone: "warning", text: "Level pembeli tidak disimpan." },
 };
 
 export default function SettingsPage({ searchParams }: PageProps<"/admin/pengaturan">) {
@@ -71,7 +75,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/admin/pengaturan">, "
     countCustomers(),
     getBusinessUncached(),
   ]);
-  const blocklist = await getBlocklistUncached();
+  const [blocklist, loyalty] = await Promise.all([getBlocklistUncached(), getLoyaltyConfig()]);
   const missingBusiness = missingBusinessFields(business);
   const detail = Array.isArray(sp.detail) ? sp.detail[0] : sp.detail;
   const day = hypercareDay(launch.startedAt, new Date());
@@ -313,6 +317,71 @@ async function Settings({ searchParams }: Pick<PageProps<"/admin/pengaturan">, "
         </div>
         <Button type="submit" className="w-fit">
           Simpan daftar blokir
+        </Button>
+      </form>
+
+      <form
+        id="level"
+        action={saveLoyaltyAction}
+        className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
+      >
+        <div className="flex flex-col gap-1">
+          <h2 className="text-h3">Level pembeli</h2>
+          <p className="text-body text-muted-foreground">
+            Diskon untuk semua produk berdasarkan total belanja bersih pelanggan (pesanan selesai dikurangi
+            refund). Harga setelah diskon tidak pernah di bawah modal + margin minimum, jadi produk bermargin
+            tipis bisa mendapat potongan lebih kecil.
+          </p>
+        </div>
+        <label className="flex items-center gap-2 text-body">
+          <input type="checkbox" name="enabled" defaultChecked={loyalty.enabled} className="size-4" />
+          Diskon level aktif
+        </label>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[30rem] text-left text-body">
+            <thead className="text-caption text-muted-foreground">
+              <tr>
+                <th className="py-1 pr-2 font-medium">Level</th>
+                <th className="py-1 pr-2 font-medium">Nama</th>
+                <th className="py-1 pr-2 font-medium">Total belanja minimal (Rp)</th>
+                <th className="py-1 font-medium">Diskon (%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loyalty.levels.map((l) => (
+                <tr key={l.level}>
+                  <td className="py-1 pr-2 tabular-nums">{l.level}</td>
+                  <td className="py-1 pr-2">
+                    <Input name={`name-${l.level}`} defaultValue={l.name} maxLength={30} aria-label={`Nama level ${l.level}`} />
+                  </td>
+                  <td className="py-1 pr-2">
+                    <Input
+                      name={`min-${l.level}`}
+                      inputMode="numeric"
+                      defaultValue={l.minSpent.toString()}
+                      aria-label={`Total belanja minimal level ${l.level}`}
+                    />
+                  </td>
+                  <td className="py-1">
+                    <Input
+                      name={`pct-${l.level}`}
+                      type="number"
+                      min={0}
+                      max={20}
+                      step={0.5}
+                      defaultValue={l.discountBps / 100}
+                      className="w-24"
+                      aria-label={`Diskon level ${l.level} dalam persen`}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ReauthFields id="level" />
+        <Button type="submit" className="w-fit">
+          Simpan level pembeli
         </Button>
       </form>
 

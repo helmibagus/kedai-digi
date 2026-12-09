@@ -107,11 +107,33 @@ export async function getHomeSections() {
 
   const [popular, newest, categories] = await Promise.all([
     db.product.findMany({ where: publicWhere, select: cardSelect, orderBy: ORDER.populer, take: 8 }),
-    db.product.findMany({ where: publicWhere, select: cardSelect, orderBy: ORDER.terbaru, take: 8 }),
+    db.product.findMany({ where: publicWhere, select: cardSelect, orderBy: ORDER.terbaru, take: 16 }),
     listPublicCategoriesUncached(),
   ]);
-  const featured = categories.filter((c) => c.isFeatured);
-  return { popular, newest, categories: featured.length ? featured : categories.slice(0, 8) };
+  // Kategori unggulan dulu, lalu sisanya; "Baru masuk" tidak mengulang produk "Paling laris".
+  const ordered = [...categories.filter((c) => c.isFeatured), ...categories.filter((c) => !c.isFeatured)];
+  const popularIds = new Set(popular.map((p) => p.id));
+  // Rak per kategori untuk tab di beranda: tiga kategori teratas dengan produk terbanyak dibeli.
+  const shelfCategories = ordered.slice(0, 3);
+  const byCategory = await Promise.all(
+    shelfCategories.map(async (c) => ({
+      slug: c.slug,
+      name: c.name,
+      productCount: c.productCount,
+      products: await db.product.findMany({
+        where: { ...publicWhere, category: { slug: c.slug } },
+        select: cardSelect,
+        orderBy: ORDER.populer,
+        take: 8,
+      }),
+    })),
+  );
+  return {
+    popular,
+    newest: newest.filter((p) => !popularIds.has(p.id)).slice(0, 8),
+    categories: ordered.slice(0, 10),
+    byCategory: byCategory.filter((c) => c.products.length),
+  };
 }
 
 async function listPublicCategoriesUncached() {
@@ -197,4 +219,50 @@ export function parseSort(value: unknown): CatalogSort {
   return typeof value === "string" && (SORTS as readonly string[]).includes(value)
     ? (value as CatalogSort)
     : "populer";
+}
+
+/** Produk lain di kategori yang sama (paling laris dulu), untuk halaman produk. */
+export async function listRelatedProducts(categorySlug: string, excludeSlug: string, take = 4) {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+  cacheLife("hours");
+  return db.product.findMany({
+    where: { ...publicWhere, category: { slug: categorySlug }, slug: { not: excludeSlug } },
+    select: cardSelect,
+    orderBy: ORDER.populer,
+    take,
+  });
+}
+
+/**
+ * Rekomendasi untuk satu pelanggan: produk terlaris di kategori yang pernah dibeli, lalu terlaris
+ * umum; produk yang sudah pernah dibeli dikecualikan. Tidak di-cache (per pengguna).
+ */
+export async function listRecommendedProducts(input: { categoryIds: string[]; excludeIds: string[]; take?: number }) {
+  const take = input.take ?? 4;
+  const base = { ...publicWhere, id: { notIn: input.excludeIds } };
+  const fromCategories = input.categoryIds.length
+    ? await db.product.findMany({
+        where: { ...base, categoryId: { in: input.categoryIds } },
+        select: cardSelect,
+        orderBy: ORDER.populer,
+        take,
+      })
+    : [];
+  if (fromCategories.length >= take) return fromCategories;
+  const more = await db.product.findMany({
+    where: { ...base, id: { notIn: [...input.excludeIds, ...fromCategories.map((p) => p.id)] } },
+    select: cardSelect,
+    orderBy: ORDER.populer,
+    take: take - fromCategories.length,
+  });
+  return [...fromCategories, ...more];
+}
+
+/** Produk publik berdasarkan id, urutan mengikuti `ids` (untuk "Beli lagi" di dashboard). */
+export async function listPublicProductsByIds(ids: string[]) {
+  if (!ids.length) return [];
+  const rows = await db.product.findMany({ where: { ...publicWhere, id: { in: ids } }, select: cardSelect });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.map((id) => byId.get(id)).filter((r): r is (typeof rows)[number] => Boolean(r));
 }

@@ -9,7 +9,7 @@ describe("presentName", () => {
         "⭐️✅ 𝗧𝗘𝗟𝗘𝗚𝗥𝗔𝗠 USA +1 | CLEAN WORKING ACCOUNTS | ONE OWNER | 𝗧𝗗𝗔𝗧𝗔 + 𝗦𝗘𝗦𝗦𝗜𝗢𝗡+𝗝𝗦𝗢𝗡 | LONG AGING 𝗨-𝗦-𝗔",
       ),
     ).toEqual({
-      title: "TELEGRAM USA +1",
+      title: "Telegram USA +1",
       tags: ["Clean Working Accounts", "One Owner", "TDATA + Session+JSON", "Long Aging U-S-A"],
     });
   });
@@ -136,5 +136,17 @@ describe("kebijakan tanpa garansi", () => {
     );
     expect(html).toBe("<p>Akun siap pakai.</p><ul><li>Login via cookies</li></ul>");
     expect(sanitizeDescription("<ul><li>Garansi 30 hari</li></ul>")).toBe("");
+  });
+});
+
+describe("judul dari supplier yang ramai", () => {
+  it("membuang bintang dekoratif dan merapikan huruf kapital", () => {
+    expect(presentName("★★★ Gmail Autoreg. Registered 5+ days ago. Comes with login:password").title).toBe(
+      "Gmail Autoreg",
+    );
+    expect(presentName("TELEGRAM MANUAL REGISTRATION").title).toBe("Telegram Manual Registration");
+    expect(presentName("GITHUB accounts. Email included (IMAP access).").title).toBe("Github accounts");
+    expect(presentName("TWITCH | 2023 | Includes email").title).toBe("Twitch");
+    expect(presentName("Hotmail IMAP Trusted Autoreg").title).toBe("Hotmail IMAP Trusted Autoreg");
   });
 });

@@ -1,6 +1,8 @@
 "use server";
 
 import { saveSiteSettings } from "@/server/ops/site-settings";
+import { LOYALTY_TAG, saveLoyaltyConfig } from "@/server/account/loyalty";
+import { validateLevels, type LoyaltyLevel } from "@/shared/loyalty";
 import { BUSINESS_KEY, BUSINESS_TAG, getBusinessUncached } from "@/server/legal/business";
 import { businessFormSchema } from "@/server/legal/business-rules";
 import { BLOCKLIST_KEY, BLOCKLIST_TAG, getBlocklistUncached } from "@/server/security/blocklist";
@@ -183,4 +185,31 @@ export async function saveBlocklistAction(formData: FormData) {
   });
   updateTag(BLOCKLIST_TAG);
   back("blokir-disimpan");
+}
+
+/**
+ * Level pembeli: ambang total belanja & persen diskon per level (SUPER_ADMIN, re-auth,
+ * AuditLog). Diskon tetap dibatasi modal + margin minimum saat checkout.
+ */
+export async function saveLoyaltyAction(formData: FormData) {
+  const user = await requirePermissionOrThrow("payments.configure");
+  const levels: LoyaltyLevel[] = [];
+  for (let i = 1; i <= 10; i += 1) {
+    const name = formData.get(`name-${i}`);
+    if (name === null) break;
+    const minSpent = String(formData.get(`min-${i}`) ?? "").replace(/\D/g, "");
+    const pct = Number(String(formData.get(`pct-${i}`) ?? "").replace(",", "."));
+    if (!/^\d{1,12}$/.test(minSpent) || !Number.isFinite(pct)) back("level-tidak-valid");
+    levels.push({ level: i, name: String(name).trim(), minSpent: BigInt(minSpent), discountBps: Math.round(pct * 100) });
+  }
+  const err = validateLevels(levels);
+  if (err) redirect(`/admin/pengaturan?pesan=level-tidak-valid&detail=${encodeURIComponent(err)}#level`);
+  const r = await verifyReauthentication(user.id, {
+    password: String(formData.get("password") ?? ""),
+    code: String(formData.get("code") ?? "").trim() || undefined,
+  });
+  if (!r.ok) back(r.reason === "rate_limited" ? "reauth-limit" : "reauth-gagal");
+  await saveLoyaltyConfig({ enabled: formData.get("enabled") === "on", levels }, user.id);
+  updateTag(LOYALTY_TAG);
+  back("level-disimpan");
 }
