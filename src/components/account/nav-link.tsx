@@ -31,15 +31,15 @@ export function NavLink({
         "transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ring",
         variant === "side"
           ? "flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-label font-medium"
-          : "inline-flex min-h-11 items-center gap-2 border-b-2 px-3 py-2 text-label",
+          : "inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-label",
         variant === "side" &&
           (active
             ? "bg-primary text-primary-foreground"
             : "text-muted-foreground hover:bg-secondary hover:text-foreground"),
         variant === "tab" &&
           (active
-            ? "border-primary text-foreground"
-            : "border-transparent text-muted-foreground hover:border-primary/50 hover:text-foreground"),
+            ? "bg-hijau-kedai text-putih shadow-kartu"
+            : "text-muted-foreground hover:bg-secondary hover:text-hijau-kedai"),
       )}
     >
       {children}

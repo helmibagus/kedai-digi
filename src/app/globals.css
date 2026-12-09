@@ -348,6 +348,13 @@
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--gerigi) 100%;
 }
 
+/* Tepi bawah "tenda" hijau di header akun: gerigi setengah lingkaran yang menggantung. */
+.kd-tenda-tepi {
+  height: 10px;
+  background: radial-gradient(circle at 50% 0, var(--kd-hijau-kedai) 0 10px, transparent 10.5px) 0 0 / 20px 10px
+    repeat-x;
+}
+
 /* Tiket pesanan: dua takik setengah lingkaran di garis sobek antara sobekan & badan tiket. */
 .kd-tiket {
   --takik: 9px;
