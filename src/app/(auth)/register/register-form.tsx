@@ -8,7 +8,7 @@ import { Turnstile } from "@/components/forms/turnstile";
 import { Button } from "@/components/ui/button";
 import { registerAction } from "../actions";
 
-export function RegisterForm() {
+export function RegisterForm({ inviteOnly = false }: { inviteOnly?: boolean }) {
   const [state, formAction, pending] = useActionState(registerAction, {});
 
   if (state.ok) {
@@ -32,6 +32,19 @@ export function RegisterForm() {
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>
       {state.formError ? <Alert variant="error">{state.formError}</Alert> : null}
+      {inviteOnly ? (
+        <Field
+          id="inviteCode"
+          name="inviteCode"
+          label="Kode undangan"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          hint="Kedai Digi sedang soft launch. Kode ada di pesan undangan kamu."
+          required
+          error={fe.inviteCode}
+        />
+      ) : null}
       <Field id="name" name="name" label="Nama" autoComplete="name" required error={fe.name} />
       <Field
         id="email"

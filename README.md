@@ -181,6 +181,15 @@ diganti/ditambah gateway lain tanpa mengubah alur deposit.
   `docs/qa/kepatuhan.md` (§20), `docs/qa/keamanan.md` (pentest), `docs/ops/restore-drill.md`.
 - **Cookie consent**: GA4 hanya dimuat setelah pengunjung menekan "Izinkan" (PRD §20).
 
+## Soft launch & hypercare (Phase 9)
+
+- **Pendaftaran dengan kode undangan** dan kuota pelanggan (Admin → Pengaturan → Soft launch). Kode hanya
+  disimpan sebagai HMAC; kuota baru dicek setelah kode valid. Tanpa pengaturan, pendaftaran tetap terbuka.
+- **Admin → Hypercare**: cek harian (rekonsiliasi, job gagal, pesanan UNKNOWN, deposit review, tiket, error
+  supplier/gateway), aktivitas 24 jam, dan syarat otomatis peluncuran publik setelah 14 hari.
+- **Dokumen**: `docs/ops/hypercare.md` (persiapan, rutinitas harian, evaluasi hari ke-14) dan
+  `docs/ops/runbook-insiden.md` (gateway mati, supplier mati, selisih saldo, kebocoran data, DNS, post-mortem).
+
 ## Database & migrasi
 
 Migrasi ada di `prisma/migrations` dan sudah diterapkan ke Supabase project `kedai-digi`.

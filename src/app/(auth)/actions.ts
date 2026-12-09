@@ -16,6 +16,8 @@ import { consumeAuthToken, issueAuthToken } from "@/lib/auth/tokens";
 import { sendVerificationEmail } from "@/lib/auth/verification";
 import { emailSchema, isDisposableEmail, safeCallbackPath } from "@/lib/auth/validation";
 import { getLogger } from "@/lib/observability/logger";
+import { checkRegistration } from "@/lib/ops/launch";
+import { GATE_MESSAGES } from "@/lib/ops/launch-rules";
 import { loginNeedsChallenge, TURNSTILE_FIELD, verifyTurnstile } from "@/lib/security/turnstile";
 
 const log = getLogger({ module: "auth-actions" });
@@ -103,7 +105,9 @@ export type RegisterState = {
   ok?: boolean;
   email?: string;
   formError?: string;
-  fieldErrors?: Partial<Record<"name" | "email" | "password" | "confirmPassword" | "acceptTerms", string>>;
+  fieldErrors?: Partial<
+    Record<"name" | "email" | "password" | "confirmPassword" | "acceptTerms" | "inviteCode", string>
+  >;
 };
 
 export async function registerAction(_prev: RegisterState, formData: FormData): Promise<RegisterState> {
@@ -125,6 +129,15 @@ export async function registerAction(_prev: RegisterState, formData: FormData): 
   }
   if (!(await hit(`register:ip:${ip}`, RATE_LIMITS.registerPerIp)).ok) {
     return { formError: "Terlalu banyak pendaftaran dari jaringan ini. Coba lagi dalam 1 jam." };
+  }
+
+  // Soft launch (PRD §25 Phase 9): kode undangan & kuota pelanggan. Dicek untuk semua email
+  // agar hasilnya tidak membocorkan apakah sebuah email sudah terdaftar.
+  const gate = await checkRegistration(formData.get("inviteCode"));
+  if (!gate.ok) {
+    return gate.reason === "invite_required" || gate.reason === "invite_invalid"
+      ? { fieldErrors: { inviteCode: GATE_MESSAGES[gate.reason] } }
+      : { formError: GATE_MESSAGES[gate.reason] };
   }
 
   const { name, email, password } = parsed.data;

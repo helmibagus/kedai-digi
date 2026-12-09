@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requirePermission } from "@/lib/auth/session";
 import { env } from "@/lib/env";
+import { countCustomers, getLaunchSettings } from "@/lib/ops/launch";
+import { hypercareDay, HYPERCARE_DAYS } from "@/lib/ops/launch-rules";
 import { DEFAULT_MAINTENANCE_MESSAGE, getAlertSettings, getMaintenance } from "@/lib/ops/settings";
-import { saveOpsSettingsAction, testAlertAction } from "./actions";
+import { saveLaunchSettingsAction, saveOpsSettingsAction, testAlertAction } from "./actions";
 
 export const metadata: Metadata = { title: "Pengaturan" };
 
@@ -23,6 +25,12 @@ const MESSAGES: Record<string, { tone: "success" | "warning"; text: string }> = 
     text: "Alert uji baru saja dikirim. Tunggu sebentar sebelum mencoba lagi.",
   },
   "uji-gagal": { tone: "warning", text: "Alert uji gagal dikirim. Cek log aplikasi." },
+  "launch-disimpan": { tone: "success", text: "Pengaturan soft launch disimpan." },
+  "launch-tidak-valid": {
+    tone: "warning",
+    text: "Isian soft launch tidak valid. Kode 6–40 karakter (huruf, angka, tanda hubung), kuota 1–100.000.",
+  },
+  "launch-perlu-kode": { tone: "warning", text: "Mode undangan butuh kode undangan. Isi kode baru." },
 };
 
 export default function SettingsPage({ searchParams }: PageProps<"/admin/pengaturan">) {
@@ -37,7 +45,13 @@ async function Settings({ searchParams }: Pick<PageProps<"/admin/pengaturan">, "
   await requirePermission("payments.configure");
   const sp = await searchParams;
   const pesan = Array.isArray(sp.pesan) ? sp.pesan[0] : sp.pesan;
-  const [maintenance, alerts] = await Promise.all([getMaintenance(), getAlertSettings()]);
+  const [maintenance, alerts, launch, customers] = await Promise.all([
+    getMaintenance(),
+    getAlertSettings(),
+    getLaunchSettings(),
+    countCustomers(),
+  ]);
+  const day = hypercareDay(launch.startedAt, new Date());
   const e = env();
   const telegram = Boolean(e.TELEGRAM_BOT_TOKEN && e.TELEGRAM_ALERT_CHAT_ID);
 
@@ -104,6 +118,72 @@ async function Settings({ searchParams }: Pick<PageProps<"/admin/pengaturan">, "
         <ReauthFields id="ops" />
         <Button type="submit" className="w-fit">
           Simpan
+        </Button>
+      </form>
+
+      <form
+        action={saveLaunchSettingsAction}
+        className="flex flex-col gap-5 rounded-lg border border-border bg-card p-5"
+      >
+        <section className="flex flex-col gap-3">
+          <h2 className="text-h3">Soft launch</h2>
+          <p className="text-body text-muted-foreground">
+            Pelanggan saat ini: <span className="font-semibold text-foreground">{customers}</span>
+            {launch.mode === "invite" ? ` dari kuota ${launch.maxCustomers}` : ""}.{" "}
+            {day
+              ? `Hypercare hari ke-${Math.min(day, HYPERCARE_DAYS)} dari ${HYPERCARE_DAYS}.`
+              : "Hypercare belum dimulai."}
+          </p>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-label">Pendaftaran</legend>
+            <label className="flex items-center gap-2 text-body">
+              <input type="radio" name="mode" value="invite" defaultChecked={launch.mode === "invite"} />
+              Hanya dengan kode undangan (soft launch)
+            </label>
+            <label className="flex items-center gap-2 text-body">
+              <input type="radio" name="mode" value="public" defaultChecked={launch.mode === "public"} />
+              Terbuka untuk umum
+            </label>
+          </fieldset>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="inviteCode" className="text-caption text-muted-foreground">
+              Kode undangan baru{" "}
+              {launch.inviteCodeHash ? "(kosongkan untuk tetap memakai kode lama)" : "(belum ada kode)"}
+            </label>
+            <Input
+              id="inviteCode"
+              name="inviteCode"
+              autoComplete="off"
+              className="w-64"
+              placeholder="mis. KEDAI-BETA"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="maxCustomers" className="text-caption text-muted-foreground">
+              Kuota pelanggan selama mode undangan
+            </label>
+            <Input
+              id="maxCustomers"
+              name="maxCustomers"
+              inputMode="numeric"
+              defaultValue={String(launch.maxCustomers)}
+              className="w-40"
+              required
+            />
+          </div>
+          <label className="flex items-center gap-2 text-label">
+            <input type="checkbox" name="startHypercare" className="size-4" />
+            {launch.startedAt
+              ? "Mulai ulang hitungan hypercare dari hari ini"
+              : "Mulai hypercare 14 hari dari hari ini"}
+          </label>
+          <p className="text-caption text-muted-foreground">
+            Batas deposit soft launch diatur di Admin → Pembayaran. Rutinitas harian ada di Admin → Hypercare.
+          </p>
+        </section>
+        <ReauthFields id="launch" />
+        <Button type="submit" className="w-fit">
+          Simpan soft launch
         </Button>
       </form>
 
