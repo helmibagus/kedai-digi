@@ -1,4 +1,4 @@
-import { CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronLeft, QrCode, XCircle } from "lucide-react";
 import { TrackEvent } from "@/components/analytics/track-event";
 import { getUserDeposit } from "@/server/wallet/queries";
 import type { Metadata } from "next";
@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { PageSkeleton } from "@/components/account/app-shell";
+import { PageHeader } from "@/components/account/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { AutoRefresh } from "@/components/wallet/deposit-live";
@@ -42,20 +43,25 @@ async function DepositPayment({ params }: Pick<PageProps<"/dashboard/deposit/[id
   const isDev = env().APP_ENV === "development" && getPaymentAdapter()?.code === "mock";
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <div className="flex flex-col gap-1">
+    <div className="flex max-w-3xl flex-col gap-6">
+      <div className="flex flex-col gap-3">
         <Link
           href="/dashboard/deposit/history"
-          className="text-caption text-muted-foreground hover:underline"
+          className="inline-flex w-fit items-center gap-1 text-label text-muted-foreground hover:text-primary"
         >
-          ← Riwayat deposit
+          <ChevronLeft aria-hidden="true" className="size-4" /> Riwayat isi saldo
         </Link>
-        <h1 className="text-h1">Pembayaran deposit</h1>
-        {payment ? (
-          <p className="text-caption text-muted-foreground">
-            Kode pembayaran <span className="font-mono text-foreground">{payment.reference}</span>
-          </p>
-        ) : null}
+        <PageHeader
+          icon={QrCode}
+          title="Pembayaran isi saldo"
+          description={
+            payment ? (
+              <>
+                Kode pembayaran <span className="font-mono text-foreground">{payment.reference}</span>
+              </>
+            ) : undefined
+          }
+        />
       </div>
 
       {deposit.status === "PENDING" ? (
@@ -152,7 +158,7 @@ async function DepositPayment({ params }: Pick<PageProps<"/dashboard/deposit/[id
             </div>
           </div>
           <Button asChild className="w-fit">
-            <Link href="/dashboard/deposit">Buat deposit baru</Link>
+            <Link href="/dashboard/deposit">Isi saldo lagi</Link>
           </Button>
           {payment && deposit.status !== "FAILED" ? (
             <PaidButNotCredited reference={payment.reference} />

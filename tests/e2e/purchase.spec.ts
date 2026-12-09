@@ -31,7 +31,7 @@ test("deposit QRIS → saldo masuk sekali, lalu checkout dan buka data pesanan",
 
   await page.goto("/dashboard/deposit");
   await page.fill("#custom", "50000");
-  await page.click("button:has-text('Bayar dengan QRIS')");
+  await page.click("button:has-text('dengan QRIS')");
   await page.waitForURL(/\/dashboard\/deposit\/[0-9a-f-]{36}$/);
   const toPay = await page.getByTestId("amount-to-pay").innerText();
   expect(toPay.replace(/\s/g, "")).toMatch(/^Rp50\.0(0[1-9]|1\d|20)$/);
@@ -51,7 +51,7 @@ test("deposit QRIS → saldo masuk sekali, lalu checkout dan buka data pesanan",
   await page.check("input[name=ack]");
   await page.click("button:has-text('Bayar Rp')");
   await page.waitForURL(/\/dashboard\/pesanan\/KD-\d{6}-[A-Z2-9]{6}$/, { timeout: 45_000 });
-  await expect(page.getByText("Selesai").first()).toBeVisible();
+  await expect(page.getByText("Selesai", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/Pw-/)).toHaveCount(0);
   await page.click("button:has-text('Lihat data')");
   await expect(page.getByText(/Pw-\d+-1/).first()).toBeVisible();
@@ -86,7 +86,7 @@ test("checkout langsung dengan QRIS tanpa isi saldo dulu", async ({ page }) => {
   const toPay = await page.getByTestId("amount-to-pay").innerText();
   expect(toPay.replace(/\s/g, "")).toMatch(/^Rp20\.0(0[1-9]|1\d|20)$/);
   await page.click("button:has-text('Simulasikan pembayaran')");
-  await expect(page.getByText("Selesai").first()).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText("Selesai", { exact: true }).first()).toBeVisible({ timeout: 45_000 });
   // Hanya kode unik yang tersisa sebagai saldo.
   const left = await walletBalance(page);
   expect(left).toBeGreaterThan(0);

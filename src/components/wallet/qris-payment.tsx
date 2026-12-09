@@ -51,7 +51,8 @@ export async function QrisPayment(props: {
             </p>
             {props.uniqueCode > 0n ? (
               <p className="text-caption text-muted-foreground">
-                {formatRupiah(props.base)} ditambah kode unik {formatRupiah(props.uniqueCode)}. {props.uniqueNote}
+                {formatRupiah(props.base)} ditambah kode unik {formatRupiah(props.uniqueCode)}.{" "}
+                {props.uniqueNote}
               </p>
             ) : null}
           </div>
@@ -60,7 +61,9 @@ export async function QrisPayment(props: {
               <Clock aria-hidden="true" className="size-4 text-primary" /> Sisa waktu{" "}
               <Countdown expiresAt={props.expiresAt.toISOString()} />
             </p>
-            <p className="text-caption text-muted-foreground">Berlaku sampai {formatDateTimeWib(props.expiresAt)}</p>
+            <p className="text-caption text-muted-foreground">
+              Berlaku sampai {formatDateTimeWib(props.expiresAt)}
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
@@ -89,8 +92,8 @@ export async function QrisPayment(props: {
             <strong>Simpan QR</strong> lalu unggah gambarnya dari galeri.
           </li>
           <li>
-            Pastikan nominal <strong className="tabular-nums">{formatRupiah(props.total)}</strong> tepat sampai
-            digit terakhir, lalu bayar.
+            Pastikan nominal <strong className="tabular-nums">{formatRupiah(props.total)}</strong> tepat
+            sampai digit terakhir, lalu bayar.
           </li>
           <li>{props.afterPay}</li>
         </ol>

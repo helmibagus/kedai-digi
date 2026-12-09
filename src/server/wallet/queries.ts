@@ -23,7 +23,7 @@ export async function getWalletView(userId: string, params: { page: number; type
     where: { userId },
     select: { id: true, balance: true, status: true, frozenReason: true, updatedAt: true },
   });
-  if (!wallet) return { wallet: null, items: [], total: 0, page: 1, pageCount: 1 };
+  if (!wallet) return { wallet: null, items: [], total: 0, month: { in: 0n, out: 0n }, page: 1, pageCount: 1 };
   const where: Prisma.WalletTransactionWhereInput = {
     walletId: wallet.id,
     ...(params.type ? { type: params.type } : {}),
@@ -49,7 +49,19 @@ export async function getWalletView(userId: string, params: { page: number; type
     }),
     db.walletTransaction.count({ where }),
   ]);
-  return { wallet, items, total, page, pageCount: Math.max(1, Math.ceil(total / TX_PAGE_SIZE)) };
+  // Ringkasan bulan berjalan (WIB): total masuk & keluar.
+  const wib = new Date(Date.now() + 7 * 3600_000);
+  const monthStart = new Date(Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), 1) - 7 * 3600_000);
+  const sums = await db.walletTransaction.groupBy({
+    by: ["direction"],
+    where: { walletId: wallet.id, createdAt: { gte: monthStart } },
+    _sum: { amount: true },
+  });
+  const month = {
+    in: sums.find((r) => r.direction === "CREDIT")?._sum.amount ?? 0n,
+    out: sums.find((r) => r.direction === "DEBIT")?._sum.amount ?? 0n,
+  };
+  return { wallet, items, total, month, page, pageCount: Math.max(1, Math.ceil(total / TX_PAGE_SIZE)) };
 }
 
 export async function listUserDeposits(userId: string, page: number) {

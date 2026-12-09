@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, History, Plus, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -6,11 +6,11 @@ import { PageSkeleton } from "@/components/account/app-shell";
 import { Pagination } from "@/components/catalog/pagination";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { TxList } from "@/components/wallet/tx-list";
+import { EmptyState, FilterChips, PageHeader } from "@/components/account/page-header";
+import { TX_CUSTOMER, TxTimeline } from "@/components/wallet/tx-timeline";
 import { requireUser } from "@/server/auth/session";
 import { formatRupiah } from "@/shared/format";
 import { cn } from "@/shared/utils";
-import { TX_LABEL } from "@/server/wallet/labels";
 import { getWalletView, parseTxType, TX_TYPES } from "@/server/wallet/queries";
 
 export const metadata: Metadata = { title: "Saldo" };
@@ -39,67 +39,130 @@ async function WalletContent({ searchParams }: Pick<PageProps<"/dashboard/wallet
     return qs ? `/dashboard/wallet?${qs}` : "/dashboard/wallet";
   };
 
+  const balance = view.wallet?.balance ?? 0n;
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-h1">Saldo</h1>
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        icon={Wallet}
+        title="Saldo"
+        description="Semua uang masuk dan keluar dari saldo Kedai Digi kamu."
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/dashboard/deposit/history">
+              <History aria-hidden="true" /> Riwayat isi saldo
+            </Link>
+          </Button>
+        }
+      />
 
-      <section className="flex flex-col gap-4 rounded-lg bg-primary p-6 text-primary-foreground sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-label font-normal opacity-85">Saldo tersedia</p>
-          <p className="text-display font-bold tabular-nums" data-testid="wallet-balance">
-            {formatRupiah(view.wallet?.balance ?? 0n)}
-          </p>
-          <p className="mt-1 max-w-md text-caption opacity-85">
-            Saldo hanya bisa dipakai untuk belanja di Kedai Digi dan tidak dapat dicairkan, kecuali lewat
-            refund sesuai Kebijakan Refund.
-          </p>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <section className="relative flex flex-col justify-between gap-5 overflow-hidden rounded-2xl bg-hijau-kedai p-6 text-putih shadow-kartu">
+          <div
+            aria-hidden="true"
+            className="motif-tenda absolute inset-x-0 top-0 h-4 opacity-25 [--tenda-size:32px]"
+          />
+          <div className="pt-2">
+            <p className="text-caption text-putih/75">Saldo tersedia</p>
+            <p className="text-display tabular-nums" data-testid="wallet-balance">
+              {formatRupiah(balance)}
+            </p>
+            <p className="mt-1 max-w-sm text-caption text-putih/75">
+              Untuk belanja di Kedai Digi, tidak dapat dicairkan kecuali lewat refund sesuai Kebijakan Refund.
+            </p>
+          </div>
+          <Button asChild variant="accent" size="lg" className="w-fit">
+            <Link href="/dashboard/deposit">
+              <Plus aria-hidden="true" /> Isi saldo
+            </Link>
+          </Button>
+        </section>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1">
+          <MonthStat
+            label="Masuk bulan ini"
+            value={view.month.in}
+            icon={ArrowDownLeft}
+            tone="bg-secondary text-hijau-daun"
+            sign="+"
+          />
+          <MonthStat
+            label="Keluar bulan ini"
+            value={view.month.out}
+            icon={ArrowUpRight}
+            tone="bg-kunyit-muda text-tinta"
+            sign="−"
+          />
         </div>
-        <Button asChild variant="accent" size="lg">
-          <Link href="/dashboard/deposit">
-            <Plus aria-hidden="true" /> Deposit
-          </Link>
-        </Button>
-      </section>
+      </div>
 
       {view.wallet?.status === "FROZEN" ? (
         <Alert variant="warning" role="status">
           Saldo sedang dibekukan untuk peninjauan, sehingga belum bisa dipakai belanja. Hubungi kami lewat
-          halaman Kontak bila ada pertanyaan.
+          halaman Bantuan bila ada pertanyaan.
         </Alert>
       ) : null}
 
-      <section aria-labelledby="mutasi" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="mutasi" className="text-h2">
-            Mutasi saldo
-          </h2>
-          <Link href="/dashboard/deposit/history" className="text-label text-primary hover:underline">
-            Riwayat deposit
-          </Link>
-        </div>
-        <nav aria-label="Filter jenis mutasi" className="-mx-4 overflow-x-auto px-4">
-          <ul className="flex gap-2">
-            {[null, ...TX_TYPES].map((t) => (
-              <li key={t ?? "semua"}>
-                <Link
-                  href={href({ jenis: t, hal: 1 })}
-                  aria-current={(t ?? undefined) === type ? "true" : undefined}
-                  className={cn(
-                    "inline-flex whitespace-nowrap rounded-full border px-3 py-1.5 text-label",
-                    (t ?? undefined) === type
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-card hover:bg-secondary",
-                  )}
-                >
-                  {t ? TX_LABEL[t] : "Semua"}
+      <section aria-labelledby="mutasi" className="flex flex-col gap-4">
+        <h2 id="mutasi" className="text-h2">
+          Mutasi saldo
+        </h2>
+        <FilterChips
+          label="Filter jenis mutasi"
+          items={[null, ...TX_TYPES].map((t) => ({
+            href: href({ jenis: t, hal: 1 }),
+            label: t ? TX_CUSTOMER[t].label : "Semua",
+            active: (t ?? undefined) === type,
+          }))}
+        />
+        {view.items.length ? (
+          <TxTimeline items={view.items} />
+        ) : (
+          <EmptyState
+            title={type ? "Tidak ada mutasi jenis ini" : "Belum ada mutasi saldo"}
+            body={
+              type
+                ? undefined
+                : "Isi saldo pertama lewat QRIS, atau bayar langsung dengan QRIS saat checkout."
+            }
+            action={
+              <Button asChild variant="outline">
+                <Link href={type ? "/dashboard/wallet" : "/dashboard/deposit"}>
+                  {type ? "Lihat semua" : "Isi saldo"}
                 </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <TxList items={view.items} />
+              </Button>
+            }
+          />
+        )}
         <Pagination page={view.page} pageCount={view.pageCount} hrefFor={(p) => href({ hal: p })} />
       </section>
+    </div>
+  );
+}
+
+function MonthStat({
+  label,
+  value,
+  icon: Icon,
+  tone,
+  sign,
+}: {
+  label: string;
+  value: bigint;
+  icon: typeof Plus;
+  tone: string;
+  sign: string;
+}) {
+  return (
+    <div className="flex items-center gap-4 rounded-2xl bg-card p-5 shadow-kartu">
+      <span aria-hidden="true" className={cn("grid size-12 shrink-0 place-items-center rounded-xl", tone)}>
+        <Icon className="size-6" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-caption text-muted-foreground">{label}</p>
+        <p className="text-h2 tabular-nums">
+          {value > 0n ? sign : ""}
+          {formatRupiah(value)}
+        </p>
+      </div>
     </div>
   );
 }

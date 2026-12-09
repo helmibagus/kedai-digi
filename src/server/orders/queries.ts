@@ -4,25 +4,48 @@ import { db } from "@/server/db";
 
 export const ORDER_PAGE_SIZE = 20;
 
-export async function listUserOrders(userId: string, page: number) {
+/** Kelompok status untuk filter "Pesanan saya". */
+export const ORDER_GROUPS = {
+  bayar: ["PENDING_PAYMENT"],
+  proses: ["PENDING", "PROCESSING", "UNKNOWN"],
+  selesai: ["COMPLETED", "PARTIAL"],
+  gagal: ["FAILED", "REFUNDED", "CANCELLED"],
+} as const satisfies Record<string, readonly OrderStatus[]>;
+export type OrderGroup = keyof typeof ORDER_GROUPS;
+
+export async function listUserOrders(userId: string, page: number, group?: OrderGroup) {
   const p = Math.max(1, Math.min(page, 500));
-  const [items, total] = await Promise.all([
+  const where = { userId, ...(group ? { status: { in: [...ORDER_GROUPS[group]] } } : {}) };
+  const [items, total, byStatus] = await Promise.all([
     db.order.findMany({
-      where: { userId },
+      where,
       orderBy: { createdAt: "desc" },
       skip: (p - 1) * ORDER_PAGE_SIZE,
       take: ORDER_PAGE_SIZE,
       select: {
         orderNumber: true,
         status: true,
+        paymentMethod: true,
         totalAmount: true,
+        discountAmount: true,
         createdAt: true,
-        items: { select: { productName: true, quantity: true }, take: 1 },
+        items: {
+          select: { productName: true, quantity: true, product: { select: { category: { select: { name: true } } } } },
+          take: 1,
+        },
       },
     }),
-    db.order.count({ where: { userId } }),
+    db.order.count({ where }),
+    db.order.groupBy({ by: ["status"], where: { userId }, _count: true }),
   ]);
-  return { items, total, page: p, pageCount: Math.max(1, Math.ceil(total / ORDER_PAGE_SIZE)) };
+  const counts = { semua: 0, bayar: 0, proses: 0, selesai: 0, gagal: 0 };
+  for (const row of byStatus) {
+    counts.semua += row._count;
+    for (const [g, statuses] of Object.entries(ORDER_GROUPS) as [OrderGroup, readonly OrderStatus[]][]) {
+      if (statuses.includes(row.status)) counts[g] += row._count;
+    }
+  }
+  return { items, total, counts, page: p, pageCount: Math.max(1, Math.ceil(total / ORDER_PAGE_SIZE)) };
 }
 
 const detailSelect = {
