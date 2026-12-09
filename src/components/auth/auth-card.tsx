@@ -18,12 +18,9 @@ export function AuthCard({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-6 rounded-3xl bg-card p-6 shadow-angkat ring-1 ring-black/5 sm:p-8">
+    <div className="flex flex-col gap-6 rounded-2xl border border-garis bg-card p-6 sm:p-8">
       {active ? (
-        <nav
-          aria-label="Masuk atau daftar"
-          className="grid grid-cols-2 gap-1 rounded-full bg-background p-1 ring-1 ring-border"
-        >
+        <nav aria-label="Masuk atau daftar" className="flex gap-6 border-b border-garis">
           {(
             [
               { key: "login", href: "/login", label: "Masuk" },
@@ -35,10 +32,10 @@ export function AuthCard({
               href={t.href}
               aria-current={active === t.key ? "page" : undefined}
               className={cn(
-                "flex min-h-10 items-center justify-center rounded-full text-label transition-colors",
+                "-mb-px border-b-4 pb-2 text-h3 transition-colors",
                 active === t.key
-                  ? "bg-hijau-kedai text-putih shadow-kartu"
-                  : "text-muted-foreground hover:text-hijau-kedai",
+                  ? "border-kunyit text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-hijau-kedai",
               )}
             >
               {t.label}
@@ -47,7 +44,7 @@ export function AuthCard({
         </nav>
       ) : null}
       <div className="flex flex-col gap-1">
-        <h1 className="text-h2 leading-tight">{title}</h1>
+        <h1 className={cn("leading-tight", active ? "text-h3" : "text-h2")}>{title}</h1>
         {description ? <p className="text-body text-muted-foreground">{description}</p> : null}
       </div>
       {children}
