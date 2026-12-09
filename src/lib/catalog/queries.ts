@@ -16,7 +16,8 @@ export type CatalogSort = (typeof SORTS)[number];
 
 export const PAGE_SIZE = 24;
 
-const publicWhere: Prisma.ProductWhereInput = {
+/** Produk yang tampil & boleh dibeli. */
+export const publicWhere: Prisma.ProductWhereInput = {
   status: "APPROVED",
   supplierProducts: { some: { isAvailable: true } },
   OR: [{ categoryId: null }, { category: { isBlocked: false, isActive: true } }],

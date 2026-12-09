@@ -7,6 +7,7 @@ import { safeEqual } from "@/lib/crypto/hash";
 import { env } from "@/lib/env";
 import { runJob } from "@/lib/jobs";
 import { getLogger } from "@/lib/observability/logger";
+import { syncOpenOrders } from "@/lib/orders/fulfillment";
 import { expireStaleDeposits } from "@/lib/payment/deposits";
 import { getSupplierAdapter } from "@/lib/supplier/registry";
 import { reconcileWallets } from "@/lib/wallet/reconcile";
@@ -48,19 +49,21 @@ export async function GET(request: Request) {
     },
     { requestId },
   );
+  // Jaring pengaman pesanan: kirim yang tertunda, tandai yang macet, cek status supplier.
+  const orders = await runJob("orders-sync", () => syncOpenOrders({ timeBudgetMs: 15_000 }), { requestId });
   // Perbarui kurs dulu (bila mode otomatis), agar harga dihitung dengan kurs hari ini.
   const fx = await refreshUsdRate();
   const adapter = getSupplierAdapter({ requestId });
-  if (!adapter) return json({ data: { skipped: "supplier belum dikonfigurasi", payments } });
+  if (!adapter) return json({ data: { skipped: "supplier belum dikonfigurasi", payments, orders } });
   if (adapter.currency !== "IDR" && !(await latestFxRate(adapter.currency))) {
     log.warn({ currency: adapter.currency }, "kurs belum diisi, sinkronisasi dilewati");
     return json({ data: { skipped: `kurs ${adapter.currency}→IDR belum diisi` } });
   }
 
   try {
-    const summary = await syncCatalog(adapter, { timeBudgetMs: 50_000, requestId });
+    const summary = await syncCatalog(adapter, { timeBudgetMs: 35_000, requestId });
     revalidateCatalog({ immediate: false });
-    return json({ data: { ...summary, fx: fx.message, reconcile, payments } });
+    return json({ data: { ...summary, fx: fx.message, reconcile, payments, orders } });
   } catch (error) {
     if (error instanceof SyncInProgressError) return json({ data: { skipped: error.message } });
     log.error({ err: error }, "sinkronisasi terjadwal gagal");

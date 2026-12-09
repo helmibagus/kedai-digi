@@ -4,8 +4,11 @@ import type { SupplierCatalogItem } from "@/lib/catalog/sync-rules";
 import {
   SupplierError,
   type CatalogPage,
+  type PlacedSupplierOrder,
   type SupplierAdapter,
   type SupplierBalance,
+  type SupplierOrderState,
+  type SupplierOrderStatus,
   type SupplierStock,
 } from "./types";
 
@@ -58,6 +61,54 @@ const productsResponse = z.object({
   page: z.coerce.number().int().nullish(),
   total_pages: z.coerce.number().int().nullish(),
 });
+
+const addResponse = z
+  .object({
+    order: z.union([z.number().int(), z.string().regex(/^\d+$/)]).transform(String),
+    charge: z.union([z.string(), z.number()]).transform(String).nullish(),
+  })
+  .loose();
+
+const statusResponse = z
+  .object({
+    status: z.string(),
+    remains: z.coerce.number().int().nullish(),
+    accounts: z.array(z.unknown()).nullish(),
+    files: z
+      .array(
+        z
+          .object({
+            id: z.union([z.string(), z.number()]).transform(String),
+            name: z.string().nullish(),
+            size: z.coerce.number().nullish(),
+          })
+          .loose(),
+      )
+      .nullish(),
+  })
+  .loose();
+
+/** Status HStockPlus → status internal. Status tak dikenal dianggap masih diproses. */
+export function normalizeOrderState(raw: string): SupplierOrderState {
+  const s = raw.trim().toLowerCase();
+  if (s === "completed" || s === "complete" || s === "success") return "completed";
+  if (s === "partial") return "partial";
+  if (s === "canceled" || s === "cancelled" || s === "refunded" || s === "failed") return "canceled";
+  if (s === "pending") return "pending";
+  return "processing";
+}
+
+/** Ringkasan status untuk ApiLog: TANPA isi akun/file (PRD 6.6). */
+function summarizeStatus(json: unknown) {
+  const o = (json ?? {}) as Record<string, unknown>;
+  return {
+    status: o.status,
+    remains: o.remains,
+    charge: o.charge,
+    accounts: Array.isArray(o.accounts) ? o.accounts.length : 0,
+    files: Array.isArray(o.files) ? o.files.length : 0,
+  };
+}
 
 const balanceResponse = z.object({
   balance: z.union([z.string(), z.number()]).transform(String),
@@ -167,6 +218,92 @@ export class HStockPlusAdapter implements SupplierAdapter {
     return { amount: data.balance, currency: data.currency };
   }
 
+  /**
+   * Buat pesanan (action `add`). Satu kali percobaan saja: error JSON dari supplier berarti
+   * pasti gagal; timeout/putus/5xx berarti tidak pasti (UNKNOWN_OUTCOME) dan harus
+   * direkonsiliasi, bukan diulang.
+   */
+  async placeOrder(input: { externalId: string; quantity: number }): Promise<PlacedSupplierOrder> {
+    if (!/^\d+$/.test(input.externalId))
+      throw new SupplierError("ID produk tidak valid", { retryable: false });
+    if (!Number.isInteger(input.quantity) || input.quantity < 1)
+      throw new SupplierError("Jumlah tidak valid", { retryable: false });
+    let json: unknown;
+    try {
+      json = await this.call(
+        "add",
+        { service: input.externalId, quantity: String(input.quantity) },
+        (j) => {
+          const o = (j ?? {}) as Record<string, unknown>;
+          return { order: o.order, charge: o.charge, entityType: o.entityType };
+        },
+        { maxAttempts: 1 },
+      );
+    } catch (error) {
+      unstable_rethrow(error);
+      if (
+        error instanceof SupplierError &&
+        !["API_ERROR", "AUTH", "RATE_LIMITED"].includes(error.options.code ?? "")
+      ) {
+        throw new SupplierError(`hasil pesanan tidak pasti: ${error.message}`, {
+          retryable: false,
+          status: error.options.status,
+          code: "UNKNOWN_OUTCOME",
+        });
+      }
+      throw error;
+    }
+    const parsed = addResponse.safeParse(json);
+    if (!parsed.success) {
+      // Supplier menjawab 200 tapi tanpa nomor pesanan: tidak bisa dipastikan.
+      throw new SupplierError("respons pesanan tanpa nomor order", {
+        retryable: false,
+        code: "UNKNOWN_OUTCOME",
+      });
+    }
+    return { externalOrderId: parsed.data.order, charge: parsed.data.charge ?? null };
+  }
+
+  async getOrderStatus(externalOrderId: string): Promise<SupplierOrderStatus> {
+    if (!/^\d+$/.test(externalOrderId))
+      throw new SupplierError("ID pesanan tidak valid", { retryable: false });
+    const data = statusResponse.parse(await this.call("status", { order: externalOrderId }, summarizeStatus));
+    return {
+      state: normalizeOrderState(data.status),
+      rawStatus: data.status.slice(0, 40),
+      remains: data.remains ?? null,
+      accounts: (data.accounts ?? [])
+        .map((a) => (typeof a === "string" ? a : JSON.stringify(a)))
+        .filter((a) => a.trim().length > 0),
+      files: (data.files ?? []).map((f) => ({
+        id: f.id,
+        name: f.name ?? `file-${f.id}`,
+        size: f.size ?? null,
+      })),
+    };
+  }
+
+  async downloadOrderFile(externalOrderId: string, fileId: string): Promise<Response> {
+    if (!/^\d+$/.test(externalOrderId) || !/^[\w-]{1,64}$/.test(fileId))
+      throw new SupplierError("ID tidak valid", { retryable: false });
+    const res = await this.fetchImpl(this.baseUrl, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        key: this.apiKey,
+        action: "order_file",
+        order: externalOrderId,
+        file: fileId,
+      }),
+      signal: AbortSignal.timeout(60_000),
+      cache: "no-store",
+    });
+    const type = res.headers.get("content-type") ?? "";
+    if (!res.ok || type.includes("json"))
+      throw new SupplierError("file tidak tersedia", { retryable: false });
+    return res;
+  }
+
   private async throttle() {
     const wait = this.lastRequestAt + MIN_INTERVAL_MS - this.now();
     if (wait > 0) await this.sleep(wait);
@@ -178,10 +315,11 @@ export class HStockPlusAdapter implements SupplierAdapter {
     action: string,
     params: Record<string, string>,
     summarize: (json: unknown) => unknown = (json) => json,
-    opts: { logSuccess?: boolean } = {},
+    opts: { logSuccess?: boolean; maxAttempts?: number } = {},
   ): Promise<unknown> {
     let lastError: SupplierError | null = null;
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const maxAttempts = opts.maxAttempts ?? MAX_ATTEMPTS;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       await this.throttle();
       const started = this.now();
       let statusCode: number | null = null;
@@ -248,7 +386,7 @@ export class HStockPlusAdapter implements SupplierAdapter {
 
       if (!error) return json;
       lastError = error;
-      if (!error.options.retryable || attempt === MAX_ATTEMPTS) break;
+      if (!error.options.retryable || attempt === maxAttempts) break;
       await this.sleep(Math.min(500 * 2 ** (attempt - 1), MAX_RETRY_WAIT_MS));
     }
     throw lastError ?? new SupplierError("gagal", { retryable: false });
