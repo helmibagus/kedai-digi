@@ -4,8 +4,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Pill } from "@/components/admin/pill";
 import { Pagination } from "@/components/catalog/pagination";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { AdminEmpty, AdminHeader, AdminSearch, AdminTabs } from "@/components/admin/ui";
 import { requirePermission } from "@/server/auth/session";
 import { formatDateTimeWib } from "@/shared/format";
 import { TICKET_CATEGORY_LABEL, TICKET_PRIORITY_LABEL, TICKET_STATUS_STAFF } from "@/shared/support/rules";
@@ -43,78 +42,89 @@ async function Tickets({ searchParams }: Pick<PageProps<"/admin/tiket">, "search
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-h1">Tiket support</h1>
-        <p className="text-body text-muted-foreground">
-          Target balasan pertama ≤ 24 jam. Urutan: mendesak, dana, lalu yang paling lama menunggu.
-        </p>
+      <AdminHeader
+        title="Tiket support"
+        description="Target balasan pertama ≤ 24 jam. Urutan: mendesak, dana, lalu yang paling lama menunggu."
+      />
+      <div className="flex flex-col gap-3">
+        <AdminSearch
+          action="/admin/tiket"
+          label="Cari nomor tiket (TCK-…), nomor pesanan (KD-…), atau email"
+          defaultValue={q}
+        />
+        <AdminTabs
+          label="Filter tiket"
+          items={STAFF_TICKET_FILTERS.map((f) => ({
+            href: `/admin/tiket?filter=${f}`,
+            label: LABEL[f],
+            active: filter === f,
+            count: f === "active" ? data.activeCount : undefined,
+            attention: true,
+          }))}
+        />
       </div>
-      <form action="/admin/tiket" className="flex flex-wrap items-end gap-2">
-        <div className="flex min-w-64 flex-1 flex-col gap-1">
-          <label htmlFor="q" className="text-caption text-muted-foreground">
-            Cari nomor tiket (TCK-…), nomor pesanan (KD-…), atau email
-          </label>
-          <Input id="q" name="q" defaultValue={q} maxLength={100} />
-        </div>
-        <Button type="submit" variant="outline">
-          Cari
-        </Button>
-      </form>
-      <nav aria-label="Filter tiket" className="-mx-4 overflow-x-auto px-4">
-        <ul className="flex gap-1 border-b border-border">
-          {STAFF_TICKET_FILTERS.map((f) => (
-            <li key={f}>
-              <Link
-                href={`/admin/tiket?filter=${f}`}
-                aria-current={filter === f ? "page" : undefined}
-                className={cn(
-                  "inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-label",
-                  filter === f
-                    ? "border-primary text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {LABEL[f]}
-                {f === "active" ? (
-                  <span className="rounded-sm bg-secondary px-1.5 text-caption">{data.activeCount}</span>
-                ) : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
       {data.items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border bg-card px-4 py-10 text-center text-body text-muted-foreground">
-          Tidak ada tiket.
-        </p>
+        <AdminEmpty
+          title={
+            filter === "active" ? "Tidak ada tiket yang perlu ditangani." : "Tidak ada tiket di filter ini."
+          }
+          body={q ? `Pencarian: “${q}”.` : undefined}
+        />
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-          {data.items.map((t) => (
-            <li key={t.ticketNumber}>
-              <Link
-                href={`/admin/tiket/${t.ticketNumber}`}
-                className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-secondary/50"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-label">{t.subject}</p>
-                  <p className="text-caption text-muted-foreground">
-                    <span className="font-mono">{t.ticketNumber}</span> · {t.user.email} ·{" "}
-                    {TICKET_CATEGORY_LABEL[t.category]} · {t._count.messages} pesan · diperbarui{" "}
-                    {formatDateTimeWib(t.updatedAt)}
-                    {t.assignedTo ? ` · ${t.assignedTo.name ?? t.assignedTo.email}` : " · belum ditugaskan"}
-                  </p>
-                </div>
-                <span className="flex flex-wrap gap-1">
-                  {t.priority !== "NORMAL" ? (
-                    <Pill tone="bad">{TICKET_PRIORITY_LABEL[t.priority]}</Pill>
-                  ) : null}
-                  <Pill tone={t.status === "RESOLVED" || t.status === "CLOSED" ? "muted" : undefined}>
-                    {TICKET_STATUS_STAFF[t.status]}
-                  </Pill>
-                </span>
-              </Link>
-            </li>
-          ))}
+        <ul className="overflow-hidden rounded-xl border border-garis bg-card">
+          {data.items.map((t) => {
+            const urgent = t.priority !== "NORMAL";
+            const done = t.status === "RESOLVED" || t.status === "CLOSED";
+            return (
+              <li key={t.ticketNumber} className="border-b border-garis last:border-b-0">
+                <Link
+                  href={`/admin/tiket/${t.ticketNumber}`}
+                  className={cn(
+                    "relative flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-hijau-muda/40 sm:gap-4 sm:px-5",
+                    urgent &&
+                      "before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-destructive",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "mt-0.5 grid size-9 shrink-0 place-items-center rounded-full text-label font-bold",
+                      done ? "bg-krem text-muted-foreground" : "bg-hijau-kedai text-kunyit",
+                    )}
+                  >
+                    {t.user.email.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                      <span
+                        className={cn("min-w-0 truncate text-label", done ? "font-medium" : "font-semibold")}
+                      >
+                        {t.subject}
+                      </span>
+                      <span className="flex shrink-0 flex-wrap gap-1">
+                        {urgent ? <Pill tone="bad">{TICKET_PRIORITY_LABEL[t.priority]}</Pill> : null}
+                        <Pill tone={done ? "muted" : t.status === "WAITING_CUSTOMER" ? "wait" : "ok"}>
+                          {TICKET_STATUS_STAFF[t.status]}
+                        </Pill>
+                      </span>
+                    </span>
+                    <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-muted-foreground">
+                      <span className="font-mono text-foreground">{t.ticketNumber}</span>
+                      <span>{t.user.email}</span>
+                      <span>{TICKET_CATEGORY_LABEL[t.category]}</span>
+                      <span>{t._count.messages} pesan</span>
+                      <span>Diperbarui {formatDateTimeWib(t.updatedAt)}</span>
+                      <span className={t.assignedTo ? "" : "text-warning"}>
+                        {t.assignedTo
+                          ? `Ditangani ${t.assignedTo.name ?? t.assignedTo.email}`
+                          : "Belum ditugaskan"}
+                      </span>
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
       <Pagination

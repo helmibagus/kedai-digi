@@ -2,7 +2,10 @@ import { Scale, Search, Snowflake } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
+import { Pill } from "@/components/admin/pill";
 import { ReauthFields } from "@/components/admin/reauth-fields";
+import { AdminHeader } from "@/components/admin/ui";
+import { cn } from "@/shared/utils";
 import { Pagination } from "@/components/catalog/pagination";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -90,13 +93,10 @@ async function AdminWallet({ searchParams }: Pick<PageProps<"/admin/wallet">, "s
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-h1">Wallet pelanggan</h1>
-        <p className="text-body text-muted-foreground">
-          Semua perubahan saldo tercatat di ledger yang tidak bisa diubah. Koreksi dilakukan lewat adjustment
-          yang diajukan FINANCE/ADMIN dan disetujui SUPER_ADMIN.
-        </p>
-      </div>
+      <AdminHeader
+        title="Wallet pelanggan"
+        description="Semua perubahan saldo tercatat di ledger yang tidak bisa diubah. Koreksi dilakukan lewat adjustment yang diajukan FINANCE/ADMIN dan disetujui SUPER_ADMIN."
+      />
 
       {notice ? (
         <Alert variant={notice.tone} role="status">
@@ -104,17 +104,25 @@ async function AdminWallet({ searchParams }: Pick<PageProps<"/admin/wallet">, "s
         </Alert>
       ) : null}
 
-      <section aria-label="Ringkasan" className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-caption text-muted-foreground">Total saldo pelanggan (kewajiban)</p>
-          <p className="text-harga tabular-nums">{formatRupiah(totals.totalBalance)}</p>
-          <p className="text-caption text-muted-foreground">
-            {totals.wallets} wallet · {totals.frozen} dibekukan
+      <section
+        aria-label="Ringkasan"
+        className="grid overflow-hidden rounded-xl border border-garis bg-card sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"
+      >
+        <div className="flex flex-col gap-1 bg-hijau-kedai p-5 text-putih">
+          <p className="text-caption text-putih/75">Total saldo pelanggan (kewajiban)</p>
+          <p className="text-h1 leading-tight font-bold tabular-nums">{formatRupiah(totals.totalBalance)}</p>
+          <p className="text-caption text-putih/75">
+            {totals.wallets} wallet, {totals.frozen} dibekukan
           </p>
         </div>
-        <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4 sm:col-span-2">
-          <p className="flex items-center gap-2 text-label">
-            <Scale aria-hidden="true" className="size-4 text-primary" /> Rekonsiliasi ledger
+        <div className="flex flex-col items-start gap-2 p-5">
+          <p className="flex items-center gap-2 text-label font-semibold">
+            <Scale aria-hidden="true" className="size-4 text-hijau-kedai" /> Rekonsiliasi ledger
+            {recon ? (
+              <Pill tone={recon.status === "FAILED" ? "bad" : recon.status === "RUNNING" ? "wait" : "ok"}>
+                {recon.status === "FAILED" ? "Selisih" : recon.status === "RUNNING" ? "Berjalan" : "Cocok"}
+              </Pill>
+            ) : null}
           </p>
           <p
             className={
@@ -124,7 +132,7 @@ async function AdminWallet({ searchParams }: Pick<PageProps<"/admin/wallet">, "s
             }
           >
             {recon
-              ? `${formatDateTimeWib(recon.startedAt)} · ${recon.status === "SUCCEEDED" ? `cocok (${recon.itemCount ?? 0} wallet)` : recon.status === "RUNNING" ? "berjalan" : `SELISIH: ${recon.error ?? "lihat log"}`}`
+              ? `${formatDateTimeWib(recon.startedAt)}, ${recon.status === "SUCCEEDED" ? `cocok (${recon.itemCount ?? 0} wallet)` : recon.status === "RUNNING" ? "berjalan" : `SELISIH: ${recon.error ?? "lihat log"}`}`
               : "Belum pernah dijalankan. Otomatis setiap malam."}
           </p>
           {canReview ? (
@@ -138,36 +146,59 @@ async function AdminWallet({ searchParams }: Pick<PageProps<"/admin/wallet">, "s
       </section>
 
       <section aria-labelledby="pending" className="flex flex-col gap-3">
-        <h2 id="pending" className="text-h2">
-          Adjustment menunggu persetujuan{" "}
-          <span className="text-body font-normal text-muted-foreground">({pending.length})</span>
+        <h2 id="pending" className="flex items-center gap-2 text-h3">
+          Adjustment menunggu persetujuan
+          <span
+            className={cn(
+              "rounded-full px-2 text-caption font-bold tabular-nums",
+              pending.length ? "bg-kunyit text-tinta" : "bg-krem text-muted-foreground",
+            )}
+          >
+            {pending.length}
+          </span>
         </h2>
         {pending.length === 0 ? (
-          <p className="text-body text-muted-foreground">Tidak ada pengajuan.</p>
+          <p className="rounded-xl border border-garis bg-card px-4 py-3 text-caption text-muted-foreground">
+            Tidak ada pengajuan.
+          </p>
         ) : (
           <ul className="flex flex-col gap-3">
             {pending.map((a) => (
-              <li key={a.id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+              <li
+                key={a.id}
+                className="flex flex-col gap-3 rounded-xl border border-kunyit/70 bg-card p-4 sm:p-5"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-label">
-                      {a.direction === "CREDIT" ? "Tambah" : "Kurangi"} {formatRupiah(a.amount)} ·{" "}
+                  <div className="flex flex-col gap-1">
+                    <p className="flex flex-wrap items-baseline gap-x-2 text-label">
+                      <span
+                        className={cn(
+                          "text-h3 font-bold tabular-nums",
+                          a.direction === "CREDIT" ? "text-success" : "text-destructive",
+                        )}
+                      >
+                        {a.direction === "CREDIT" ? "+" : "−"}
+                        {formatRupiah(a.amount)}
+                      </span>
                       <a
-                        className="underline"
+                        className="font-semibold text-hijau-kedai hover:underline"
                         href={`/admin/wallet?email=${encodeURIComponent(a.wallet.user.email)}`}
                       >
                         {a.wallet.user.email}
                       </a>
                     </p>
                     <p className="text-caption text-muted-foreground">
-                      Saldo saat ini {formatRupiah(a.wallet.balance)} · diajukan {a.requestedBy.email},{" "}
+                      Saldo saat ini {formatRupiah(a.wallet.balance)}, diajukan {a.requestedBy.email},{" "}
                       {formatDateTimeWib(a.createdAt)}
                     </p>
                     <p className="text-body">Alasan: {a.reason}</p>
                   </div>
                 </div>
                 {canApprove && a.requestedById !== user.id ? (
-                  <form action={decideAdjustmentAction} className="flex flex-wrap items-end gap-3">
+                  <form
+                    action={decideAdjustmentAction}
+                    className="flex flex-wrap items-end gap-3 border-t border-dashed border-garis pt-4"
+                  >
                     <input type="hidden" name="id" value={a.id} />
                     {email ? <input type="hidden" name="email" value={email} /> : null}
                     <ReauthFields id={a.id} />
@@ -205,23 +236,29 @@ async function AdminWallet({ searchParams }: Pick<PageProps<"/admin/wallet">, "s
       </section>
 
       <section aria-labelledby="cari" className="flex flex-col gap-4">
-        <h2 id="cari" className="text-h2">
-          Cari pelanggan
+        <h2 id="cari" className="text-h3">
+          Buka wallet pelanggan
         </h2>
-        <form action="/admin/wallet" className="flex max-w-lg gap-2" role="search">
+        <form
+          action="/admin/wallet"
+          role="search"
+          className="flex w-full max-w-2xl items-center gap-2 rounded-xl border border-garis bg-card p-1.5 pl-3.5 focus-within:border-hijau-kedai"
+        >
+          <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           <label htmlFor="email" className="sr-only">
             Email pelanggan
           </label>
-          <Input
+          <input
             id="email"
             name="email"
             type="email"
             defaultValue={email ?? ""}
             placeholder="email@pelanggan.com"
             required
+            className="min-h-9 min-w-0 flex-1 bg-transparent text-body outline-none"
           />
-          <Button type="submit" variant="secondary">
-            <Search aria-hidden="true" /> Cari
+          <Button type="submit" size="sm">
+            Cari
           </Button>
         </form>
 
@@ -231,13 +268,16 @@ async function AdminWallet({ searchParams }: Pick<PageProps<"/admin/wallet">, "s
 
         {customer ? (
           <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-card p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-garis bg-card p-5">
               <div>
-                <p className="text-label">{customer.name ?? customer.email}</p>
+                <p className="text-label font-semibold">{customer.name ?? customer.email}</p>
                 <p className="text-caption text-muted-foreground">
-                  {customer.email} · {customer.role} · terdaftar {formatDateTimeWib(customer.createdAt)}
+                  {customer.email}, {customer.role}, terdaftar {formatDateTimeWib(customer.createdAt)}
                 </p>
-                <p className="mt-2 text-harga tabular-nums">{formatRupiah(view?.wallet?.balance ?? 0n)}</p>
+                <p className="mt-3 text-caption text-muted-foreground">Saldo</p>
+                <p className="text-h1 leading-tight font-bold tabular-nums">
+                  {formatRupiah(view?.wallet?.balance ?? 0n)}
+                </p>
                 {view?.wallet?.status === "FROZEN" ? (
                   <p className="mt-1 flex items-center gap-1 text-caption text-warning">
                     <Snowflake aria-hidden="true" className="size-4" /> Dibekukan:{" "}
@@ -250,7 +290,10 @@ async function AdminWallet({ searchParams }: Pick<PageProps<"/admin/wallet">, "s
                 )}
               </div>
               {canApprove ? (
-                <form action={setFrozenAction} className="flex max-w-md flex-col gap-2">
+                <form
+                  action={setFrozenAction}
+                  className="flex w-full max-w-md flex-col gap-2 rounded-lg bg-krem p-4"
+                >
                   <input type="hidden" name="userId" value={customer.id} />
                   <input type="hidden" name="email" value={customer.email} />
                   <input
@@ -273,9 +316,9 @@ async function AdminWallet({ searchParams }: Pick<PageProps<"/admin/wallet">, "s
             {canRequest ? (
               <form
                 action={requestAdjustmentAction}
-                className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5"
+                className="flex flex-col gap-3 rounded-xl border border-garis bg-card p-5"
               >
-                <h3 className="text-h3">Ajukan adjustment saldo</h3>
+                <h3 className="text-label font-semibold">Ajukan adjustment saldo</h3>
                 <input type="hidden" name="userId" value={customer.id} />
                 <input type="hidden" name="email" value={customer.email} />
                 <div className="flex flex-wrap items-end gap-3">
@@ -286,7 +329,7 @@ async function AdminWallet({ searchParams }: Pick<PageProps<"/admin/wallet">, "s
                     <select
                       id="direction"
                       name="direction"
-                      className="h-11 rounded-md border border-input bg-card px-3 text-body"
+                      className="h-11 rounded-lg border border-input bg-card px-3 text-body"
                       defaultValue="CREDIT"
                     >
                       <option value="CREDIT">Tambah saldo</option>
@@ -314,10 +357,10 @@ async function AdminWallet({ searchParams }: Pick<PageProps<"/admin/wallet">, "s
 
             {history.length ? (
               <section aria-labelledby="riwayat-adj" className="flex flex-col gap-2">
-                <h3 id="riwayat-adj" className="text-h3">
+                <h3 id="riwayat-adj" className="text-label font-semibold">
                   Riwayat adjustment
                 </h3>
-                <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+                <ul className="divide-y divide-garis rounded-xl border border-garis bg-card">
                   {history.map((a) => (
                     <li
                       key={a.id}
@@ -325,11 +368,17 @@ async function AdminWallet({ searchParams }: Pick<PageProps<"/admin/wallet">, "s
                     >
                       <span>
                         {a.direction === "CREDIT" ? "+" : "−"}
-                        {formatRupiah(a.amount)} · {a.reason}
+                        <strong className="tabular-nums">{formatRupiah(a.amount)}</strong>{" "}
+                        <span className="text-muted-foreground">{a.reason}</span>
                       </span>
-                      <span className="text-caption text-muted-foreground">
-                        {ADJUSTMENT_STATUS[a.status]} · {a.requestedBy.email}
-                        {a.decidedBy ? ` → ${a.decidedBy.email}` : ""} · {formatDateTimeWib(a.createdAt)}
+                      <span className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
+                        <Pill
+                          tone={a.status === "APPROVED" ? "ok" : a.status === "PENDING" ? "wait" : "muted"}
+                        >
+                          {ADJUSTMENT_STATUS[a.status]}
+                        </Pill>
+                        {a.requestedBy.email}
+                        {a.decidedBy ? ` → ${a.decidedBy.email}` : ""}, {formatDateTimeWib(a.createdAt)}
                       </span>
                     </li>
                   ))}
@@ -338,7 +387,7 @@ async function AdminWallet({ searchParams }: Pick<PageProps<"/admin/wallet">, "s
             ) : null}
 
             <section aria-labelledby="mutasi-admin" className="flex flex-col gap-2">
-              <h3 id="mutasi-admin" className="text-h3">
+              <h3 id="mutasi-admin" className="text-label font-semibold">
                 Mutasi
               </h3>
               <TxList items={view?.items ?? []} showReference />

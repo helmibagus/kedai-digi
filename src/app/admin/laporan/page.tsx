@@ -1,8 +1,8 @@
 import { Download } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
+import { AdminHeader, AdminTabs } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -61,54 +61,48 @@ async function Reports({ searchParams }: Pick<PageProps<"/admin/laporan">, "sear
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-h1">Laporan</h1>
-          <p className="text-body text-muted-foreground">
-            {period.label} ({period.fromDay} s.d. {period.toDay}, WIB). Pesanan dihitung menurut tanggal
-            dibuat.
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <a href={csvHref}>
-            <Download aria-hidden="true" /> Unduh CSV
-          </a>
-        </Button>
-      </div>
+      <AdminHeader
+        title="Laporan"
+        description={`${period.label} (${period.fromDay} s.d. ${period.toDay}, WIB). Pesanan dihitung menurut tanggal dibuat.`}
+        actions={
+          <Button asChild variant="outline">
+            <a href={csvHref}>
+              <Download aria-hidden="true" /> Unduh CSV
+            </a>
+          </Button>
+        }
+      />
 
-      <div className="flex flex-wrap items-end gap-3">
-        <nav aria-label="Periode" className="flex flex-wrap gap-1">
-          {PERIOD_PRESETS.map((p) => (
-            <Link
-              key={p}
-              href={`/admin/laporan?periode=${p}`}
-              aria-current={period.key === p ? "page" : undefined}
-              className={cn(
-                "inline-flex min-h-10 items-center rounded-md border px-3 text-label",
-                period.key === p ? "border-primary bg-secondary" : "border-border hover:bg-secondary/50",
-              )}
-            >
-              {PRESET_LABEL[p]}
-            </Link>
-          ))}
-        </nav>
-        <form action="/admin/laporan" className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <AdminTabs
+          label="Periode"
+          items={PERIOD_PRESETS.map((p) => ({
+            href: `/admin/laporan?periode=${p}`,
+            label: PRESET_LABEL[p],
+            active: period.key === p,
+          }))}
+        />
+        <form
+          action="/admin/laporan"
+          className="flex flex-wrap items-end gap-2 rounded-xl border border-garis bg-card p-2"
+        >
           <label className="flex flex-col gap-1 text-caption text-muted-foreground">
             Dari
-            <Input type="date" name="dari" defaultValue={period.fromDay} className="w-40" />
+            <Input type="date" name="dari" defaultValue={period.fromDay} className="h-9 w-40" />
           </label>
           <label className="flex flex-col gap-1 text-caption text-muted-foreground">
             Sampai
-            <Input type="date" name="sampai" defaultValue={period.toDay} className="w-40" />
+            <Input type="date" name="sampai" defaultValue={period.toDay} className="h-9 w-40" />
           </label>
-          <Button type="submit" variant="outline">
+          <Button type="submit" size="sm">
             Terapkan
           </Button>
         </form>
       </div>
 
-      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-garis bg-garis lg:grid-cols-4 [&>div:first-child]:col-span-2 [&>div:last-child]:col-span-2 lg:[&>div:first-child]:col-span-1 lg:[&>div:last-child]:col-span-1">
         <Stat
+          strong
           label="Penjualan bersih"
           value={formatRupiah(total.net)}
           hint={`Kotor ${formatRupiah(total.gross)} − refund ${formatRupiah(total.refunded)}`}
@@ -116,7 +110,7 @@ async function Reports({ searchParams }: Pick<PageProps<"/admin/laporan">, "sear
         <Stat
           label="Laba kotor"
           value={formatRupiah(total.profit)}
-          hint={`Margin ${marginPct.toLocaleString("id-ID")}% · modal ${formatRupiah(total.cost)}`}
+          hint={`Margin ${marginPct.toLocaleString("id-ID")}%, modal ${formatRupiah(total.cost)}`}
         />
         <Stat
           label="Pesanan"
@@ -128,11 +122,11 @@ async function Reports({ searchParams }: Pick<PageProps<"/admin/laporan">, "sear
 
       <section className="flex flex-col gap-2">
         <h2 className="text-h3">Operasional</h2>
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid gap-px overflow-hidden rounded-xl border border-garis bg-garis grid-cols-2 lg:grid-cols-3 [&>div:last-child]:col-span-2">
           <Stat
             label="Pembayaran berhasil"
             value={pct(ops.payments.successRate)}
-            hint={`${ops.payments.paid} berhasil · ${ops.payments.failed} gagal/kedaluwarsa (${pct(ops.payments.failureRate)})`}
+            hint={`${ops.payments.paid} berhasil, ${ops.payments.failed} gagal/kedaluwarsa (${pct(ops.payments.failureRate)})`}
           />
           <Stat
             label="Biaya gateway"
@@ -159,9 +153,9 @@ async function Reports({ searchParams }: Pick<PageProps<"/admin/laporan">, "sear
 
       <section className="flex flex-col gap-2">
         <h2 className="text-h3">Per hari</h2>
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full text-right text-caption tabular-nums">
-            <thead className="border-b border-border text-muted-foreground">
+        <div className="max-h-[28rem] overflow-auto rounded-xl border border-garis bg-card">
+          <table className="kd-tabel tabular-nums [&_td:not(:first-child)]:text-right [&_th:not(:first-child)]:text-right">
+            <thead>
               <tr>
                 <th className="px-3 py-2 text-left font-medium">Tanggal</th>
                 <th className="px-3 py-2 font-medium">Pesanan</th>
@@ -173,7 +167,7 @@ async function Reports({ searchParams }: Pick<PageProps<"/admin/laporan">, "sear
                 <th className="px-3 py-2 font-medium">Deposit</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {[...days].reverse().map((day) => {
                 const r = sales.find((x) => x.day === day);
                 const d = deposits.find((x) => x.day === day);
@@ -199,17 +193,34 @@ async function Reports({ searchParams }: Pick<PageProps<"/admin/laporan">, "sear
         <section className="flex flex-col gap-2">
           <h2 className="text-h3">Produk terlaris</h2>
           {top.length ? (
-            <ol className="divide-y divide-border rounded-lg border border-border bg-card">
-              {top.map((p, i) => (
-                <li key={p.name} className="flex items-center justify-between gap-3 px-4 py-2 text-caption">
-                  <span className="min-w-0 truncate">
-                    {i + 1}. {presentName(p.name).title}
-                  </span>
-                  <span className="whitespace-nowrap tabular-nums">
-                    {p.qty}× · {formatRupiah(p.revenue)}
-                  </span>
-                </li>
-              ))}
+            <ol className="flex flex-col gap-2.5 rounded-xl border border-garis bg-card p-4">
+              {top.map((p, i) => {
+                const best = top[0]!.revenue;
+                const w = best > 0n ? Number((p.revenue * 1000n) / best) / 10 : 0;
+                return (
+                  <li key={p.name} className="flex flex-col gap-1 text-caption">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 truncate">
+                        <span className="mr-1.5 font-bold text-muted-foreground tabular-nums">{i + 1}</span>
+                        {presentName(p.name).title}
+                      </span>
+                      <span className="whitespace-nowrap tabular-nums">
+                        <span className="text-muted-foreground">{p.qty}×</span>{" "}
+                        <strong>{formatRupiah(p.revenue)}</strong>
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-krem">
+                      <span
+                        className={cn(
+                          "block h-full rounded-full",
+                          i === 0 ? "bg-kunyit" : "bg-hijau-kedai/80",
+                        )}
+                        style={{ width: `${Math.max(w, 2)}%` }}
+                      />
+                    </span>
+                  </li>
+                );
+              })}
             </ol>
           ) : (
             <Empty />
@@ -218,9 +229,9 @@ async function Reports({ searchParams }: Pick<PageProps<"/admin/laporan">, "sear
         <section className="flex flex-col gap-2">
           <h2 className="text-h3">Tiket support</h2>
           {tickets.length ? (
-            <div className="overflow-x-auto rounded-lg border border-border bg-card">
-              <table className="w-full text-caption">
-                <thead className="border-b border-border text-muted-foreground">
+            <div className="overflow-x-auto rounded-xl border border-garis bg-card">
+              <table className="kd-tabel">
+                <thead>
                   <tr>
                     <th className="px-3 py-2 text-left font-medium">Kategori</th>
                     <th className="px-3 py-2 text-right font-medium">Tiket</th>
@@ -228,7 +239,7 @@ async function Reports({ searchParams }: Pick<PageProps<"/admin/laporan">, "sear
                     <th className="px-3 py-2 text-right font-medium">Selesai</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody>
                   {tickets.map((t) => (
                     <tr key={t.category}>
                       <td className="px-3 py-1.5">
@@ -259,19 +270,31 @@ function hours(h: number | null): string {
   return `${h.toLocaleString("id-ID", { maximumFractionDigits: 1 })} jam`;
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Stat({
+  label,
+  value,
+  hint,
+  strong,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  strong?: boolean;
+}) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-4">
-      <dt className="text-caption text-muted-foreground">{label}</dt>
-      <dd className="text-h3 tabular-nums">{value}</dd>
-      {hint ? <dd className="text-caption text-muted-foreground">{hint}</dd> : null}
+    <div className={cn("flex flex-col gap-0.5 px-5 py-4", strong ? "bg-hijau-kedai text-putih" : "bg-card")}>
+      <dt className={cn("text-caption", strong ? "text-putih/75" : "text-muted-foreground")}>{label}</dt>
+      <dd className="text-h3 leading-tight font-bold tabular-nums">{value}</dd>
+      {hint ? (
+        <dd className={cn("text-caption", strong ? "text-putih/75" : "text-muted-foreground")}>{hint}</dd>
+      ) : null}
     </div>
   );
 }
 
 function Empty() {
   return (
-    <p className="rounded-lg border border-dashed border-border bg-card px-4 py-6 text-center text-caption text-muted-foreground">
+    <p className="rounded-xl border-2 border-dashed border-garis bg-card/60 px-4 py-6 text-center text-caption text-muted-foreground">
       Belum ada data.
     </p>
   );

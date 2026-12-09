@@ -1,9 +1,11 @@
+import { PenLine } from "lucide-react";
 import type { Metadata } from "next";
 import { getContentOverview } from "@/server/content/admin";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Pill } from "@/components/admin/pill";
+import { AdminEmpty, AdminHeader, AdminTabs } from "@/components/admin/ui";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { requirePermission } from "@/server/auth/session";
@@ -32,43 +34,61 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/konten">, "searc
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-h1">Konten</h1>
-          <p className="text-body text-muted-foreground">
-            Blog dan FAQ. Tautkan produk/kategori di artikel untuk internal linking.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button asChild variant="outline">
-            <Link href="/admin/konten/faq">
-              FAQ ({published} tayang{drafts ? `, ${drafts} draf` : ""})
+      <AdminHeader
+        title="Konten"
+        description="Blog dan FAQ. Tautkan produk/kategori di artikel untuk internal linking."
+        actions={
+          <Button asChild>
+            <Link href="/admin/konten/blog/baru">
+              <PenLine aria-hidden="true" /> Tulis artikel
             </Link>
           </Button>
-          <Button asChild>
-            <Link href="/admin/konten/blog/baru">Tulis artikel</Link>
-          </Button>
-        </div>
-      </div>
+        }
+      />
+      <AdminTabs
+        label="Jenis konten"
+        items={[
+          { href: "/admin/konten", label: "Blog", active: true, count: posts.length },
+          {
+            href: "/admin/konten/faq",
+            label: `FAQ${drafts ? ` (${drafts} draf)` : ""}`,
+            active: false,
+            count: published,
+          },
+        ]}
+      />
       {pesan === "dihapus" ? <Alert variant="success">Draf dihapus.</Alert> : null}
       {posts.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border bg-card px-4 py-10 text-center text-body text-muted-foreground">
-          Belum ada artikel.
-        </p>
+        <AdminEmpty
+          title="Belum ada artikel."
+          body="Artikel blog membantu pembeli menemukan toko lewat mesin pencari."
+          action={
+            <Button asChild variant="outline">
+              <Link href="/admin/konten/blog/baru">Tulis artikel pertama</Link>
+            </Button>
+          }
+        />
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        <ul className="overflow-hidden rounded-xl border border-garis bg-card">
           {posts.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <li
+              key={p.id}
+              className="flex flex-wrap items-center gap-3 border-b border-garis px-5 py-4 transition-colors last:border-b-0 hover:bg-hijau-muda/40"
+            >
               <div className="min-w-0 flex-1">
-                <Link href={`/admin/konten/blog/${p.id}`} className="text-label underline">
+                <Link
+                  href={`/admin/konten/blog/${p.id}`}
+                  className="text-label font-semibold text-foreground hover:text-hijau-kedai hover:underline"
+                >
                   {p.title}
                 </Link>
-                <p className="text-caption text-muted-foreground">
-                  /blog/{p.slug} · diubah {formatDateTimeWib(p.updatedAt)}
-                  {p.publishedAt ? ` · tayang ${formatDateTimeWib(p.publishedAt)}` : ""}
+                <p className="flex flex-wrap gap-x-4 text-caption text-muted-foreground">
+                  <span className="font-mono">/blog/{p.slug}</span>
+                  <span>Diubah {formatDateTimeWib(p.updatedAt)}</span>
+                  {p.publishedAt ? <span>Tayang {formatDateTimeWib(p.publishedAt)}</span> : null}
                 </p>
               </div>
-              <Pill tone={p.status === "DRAFT" ? "muted" : undefined}>{STATUS[p.status]}</Pill>
+              <Pill tone={p.status === "DRAFT" ? "wait" : "ok"}>{STATUS[p.status]}</Pill>
             </li>
           ))}
         </ul>

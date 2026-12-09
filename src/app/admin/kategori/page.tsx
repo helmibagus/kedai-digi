@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
+import { cn } from "@/shared/utils";
+import { AdminEmpty, AdminHeader } from "@/components/admin/ui";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,15 +66,17 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-h1">Kategori &amp; aturan harga</h1>
-        <p className="max-w-3xl text-body text-muted-foreground">
-          Markup global berjenjang menurut modal ({tierText}), dibulatkan ke atas{" "}
-          {formatRupiah(config.roundingStep)}, margin minimum {formatRupiah(config.minMargin)} di atas modal +
-          biaya QRIS. Aturan kategori menggantikan aturan global. Perubahan berlaku pada sinkronisasi
-          berikutnya.
-        </p>
-      </div>
+      <AdminHeader
+        title="Kategori & aturan harga"
+        description={
+          <>
+            Markup global berjenjang menurut modal ({tierText}), dibulatkan ke atas{" "}
+            {formatRupiah(config.roundingStep)}, margin minimum {formatRupiah(config.minMargin)} di atas modal
+            + biaya QRIS. Aturan kategori menggantikan aturan global. Perubahan berlaku pada sinkronisasi
+            berikutnya.
+          </>
+        }
+      />
 
       {pesan === "jenjang-disimpan" ? (
         <Alert variant="success" role="status">
@@ -115,168 +119,188 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
         </Alert>
       ) : null}
 
-      <section
-        aria-labelledby="jenjang"
-        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
-      >
-        <h2 id="jenjang" className="text-h3">
-          Markup global berjenjang
-        </h2>
-        <p className="max-w-2xl text-caption text-muted-foreground">
-          Produk murah mendapat persen lebih besar, produk mahal lebih kecil agar tetap bersaing. Di awal
-          setiap jenjang harga tidak pernah lebih murah dari harga tertinggi jenjang sebelumnya.
-        </p>
-        <form action={updateTiersAction} className="flex flex-wrap items-end gap-3 text-body">
-          <TierField
-            id="persen1"
-            label="Modal di bawah batas 1"
-            suffix="%"
-            value={threeTiers ? bpsToPercent(tiers[0]!.bps) : "30"}
-          />
-          <TierField
-            id="batas1"
-            label="Batas 1"
-            prefix="Rp"
-            value={threeTiers ? tiers[1]!.minCost.toString() : "50000"}
-          />
-          <TierField
-            id="persen2"
-            label="Batas 1 s/d batas 2"
-            suffix="%"
-            value={threeTiers ? bpsToPercent(tiers[1]!.bps) : "25"}
-          />
-          <TierField
-            id="batas2"
-            label="Batas 2"
-            prefix="Rp"
-            value={threeTiers ? (tiers[2]!.minCost - 1n).toString() : "200000"}
-          />
-          <TierField
-            id="persen3"
-            label="Di atas batas 2"
-            suffix="%"
-            value={threeTiers ? bpsToPercent(tiers[2]!.bps) : "20"}
-          />
-          <Button type="submit" variant="secondary">
-            Simpan jenjang
-          </Button>
-        </form>
-      </section>
-
-      <section
-        aria-labelledby="kurs"
-        className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <h2 id="kurs" className="text-h3">
-              Kurs USD → IDR{" "}
-              <Badge variant={fxAuto ? "success" : "outline"}>{fxAuto ? "Otomatis" : "Manual"}</Badge>
-            </h2>
-            <p className="max-w-2xl text-caption text-muted-foreground">
-              Harga HStockPlus dalam USD. Modal dihitung dengan kurs ini ditambah buffer{" "}
-              {bpsToPercent(config.fxBufferBps)}%.{" "}
-              {usdRate
-                ? `Kurs aktif: Rp${Number(usdRate).toLocaleString("id-ID")}.`
-                : "Belum ada kurs — sinkronisasi tidak bisa jalan."}{" "}
-              {fxAuto
-                ? "Diperbarui otomatis setiap hari sebelum sinkronisasi, dari data Bank Indonesia via Frankfurter. Perubahan lebih dari 5% ditahan untuk dicek manual."
-                : "Mode manual: kurs tidak berubah sampai kamu mengubahnya."}
-            </p>
-            {fxStatus ? (
-              <p
-                className={
-                  fxStatus.ok ? "text-caption text-muted-foreground" : "text-caption text-destructive"
-                }
-              >
-                Pengecekan terakhir {formatDateTimeWib(new Date(fxStatus.checkedAt))}: {fxStatus.message}
-                {fxStatus.date ? ` (data ${fxStatus.date}, ${fxStatus.source})` : ""}.
-              </p>
-            ) : null}
-          </div>
-          <form action={refreshFxAction}>
-            <Button type="submit" variant={fxAuto ? "outline" : "secondary"}>
-              {fxAuto ? "Perbarui sekarang" : "Aktifkan kurs otomatis"}
+      <div className="grid gap-4 2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <section
+          aria-labelledby="jenjang"
+          className="flex flex-col gap-3 rounded-xl border border-garis bg-card p-5"
+        >
+          <h2 id="jenjang" className="text-h3">
+            Markup global berjenjang
+          </h2>
+          <p className="max-w-2xl text-caption text-muted-foreground">
+            Produk murah mendapat persen lebih besar, produk mahal lebih kecil agar tetap bersaing. Di awal
+            setiap jenjang harga tidak pernah lebih murah dari harga tertinggi jenjang sebelumnya.
+          </p>
+          <form action={updateTiersAction} className="flex flex-col gap-4 text-body">
+            <div className="flex flex-wrap items-end gap-2 rounded-lg bg-krem p-3">
+              <TierField
+                id="persen1"
+                label="Modal di bawah batas 1"
+                suffix="%"
+                value={threeTiers ? bpsToPercent(tiers[0]!.bps) : "30"}
+              />
+              <TierField
+                id="batas1"
+                label="Batas 1"
+                prefix="Rp"
+                value={threeTiers ? tiers[1]!.minCost.toString() : "50000"}
+              />
+              <TierField
+                id="persen2"
+                label="Batas 1 s/d batas 2"
+                suffix="%"
+                value={threeTiers ? bpsToPercent(tiers[1]!.bps) : "25"}
+              />
+              <TierField
+                id="batas2"
+                label="Batas 2"
+                prefix="Rp"
+                value={threeTiers ? (tiers[2]!.minCost - 1n).toString() : "200000"}
+              />
+              <TierField
+                id="persen3"
+                label="Di atas batas 2"
+                suffix="%"
+                value={threeTiers ? bpsToPercent(tiers[2]!.bps) : "20"}
+              />
+            </div>
+            <Button type="submit" className="w-fit">
+              Simpan jenjang
             </Button>
           </form>
-        </div>
-        <form
-          action={setUsdRateAction}
-          className="flex flex-wrap items-end gap-3 border-t border-border pt-4"
-        >
-          <div className="flex w-40 flex-col gap-1">
-            <label htmlFor="kurs-usd" className="text-caption text-muted-foreground">
-              Kurs manual: 1 USD = Rp
-            </label>
-            <Input
-              id="kurs-usd"
-              name="rate"
-              inputMode="decimal"
-              required
-              maxLength={12}
-              defaultValue={usdRate ? String(Math.round(Number(usdRate))) : ""}
-            />
-          </div>
-          <Button type="submit" variant="ghost">
-            Simpan kurs manual
-          </Button>
-          <span className="text-caption text-muted-foreground">
-            Menyimpan kurs manual mematikan mode otomatis.
-          </span>
-        </form>
-      </section>
+        </section>
 
-      {categories.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border bg-card px-4 py-10 text-center text-body text-muted-foreground">
-          Kategori dibuat otomatis saat sinkronisasi supplier pertama.
+        <section
+          aria-labelledby="kurs"
+          className="flex flex-col gap-4 rounded-xl border border-garis bg-card p-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <h2 id="kurs" className="text-h3">
+                Kurs USD → IDR{" "}
+                <Badge variant={fxAuto ? "success" : "outline"}>{fxAuto ? "Otomatis" : "Manual"}</Badge>
+              </h2>
+              <p className="text-h2 leading-tight font-bold tabular-nums">
+                {usdRate ? `Rp${Number(usdRate).toLocaleString("id-ID")}` : "Belum ada kurs"}
+                <span className="ml-1.5 text-caption font-normal text-muted-foreground">per 1 USD</span>
+              </p>
+              <p className="max-w-2xl text-caption text-muted-foreground">
+                Harga HStockPlus dalam USD. Modal dihitung dengan kurs ini ditambah buffer{" "}
+                {bpsToPercent(config.fxBufferBps)}%.{" "}
+                {usdRate
+                  ? `Kurs aktif: Rp${Number(usdRate).toLocaleString("id-ID")}.`
+                  : "Belum ada kurs — sinkronisasi tidak bisa jalan."}{" "}
+                {fxAuto
+                  ? "Diperbarui otomatis setiap hari sebelum sinkronisasi, dari data Bank Indonesia via Frankfurter. Perubahan lebih dari 5% ditahan untuk dicek manual."
+                  : "Mode manual: kurs tidak berubah sampai kamu mengubahnya."}
+              </p>
+              {fxStatus ? (
+                <p
+                  className={
+                    fxStatus.ok ? "text-caption text-muted-foreground" : "text-caption text-destructive"
+                  }
+                >
+                  Pengecekan terakhir {formatDateTimeWib(new Date(fxStatus.checkedAt))}: {fxStatus.message}
+                  {fxStatus.date ? ` (data ${fxStatus.date}, ${fxStatus.source})` : ""}.
+                </p>
+              ) : null}
+            </div>
+            <form action={refreshFxAction}>
+              <Button type="submit" variant={fxAuto ? "outline" : "secondary"}>
+                {fxAuto ? "Perbarui sekarang" : "Aktifkan kurs otomatis"}
+              </Button>
+            </form>
+          </div>
+          <form
+            action={setUsdRateAction}
+            className="flex flex-wrap items-end gap-3 border-t border-dashed border-garis pt-4"
+          >
+            <div className="flex w-40 flex-col gap-1">
+              <label htmlFor="kurs-usd" className="text-caption text-muted-foreground">
+                Kurs manual: 1 USD = Rp
+              </label>
+              <Input
+                id="kurs-usd"
+                name="rate"
+                inputMode="decimal"
+                required
+                maxLength={12}
+                defaultValue={usdRate ? String(Math.round(Number(usdRate))) : ""}
+              />
+            </div>
+            <Button type="submit" variant="ghost">
+              Simpan kurs manual
+            </Button>
+            <span className="text-caption text-muted-foreground">
+              Menyimpan kurs manual mematikan mode otomatis.
+            </span>
+          </form>
+        </section>
+      </div>
+
+      <div className="-mb-2 flex flex-col gap-1">
+        <h2 className="text-h3">Kategori ({categories.length})</h2>
+        <p id="catatan-blokir" className="text-caption text-muted-foreground">
+          Memblokir menolak semua produk di kategori itu, termasuk yang masuk dari sinkronisasi berikutnya.
         </p>
+      </div>
+      {categories.length === 0 ? (
+        <AdminEmpty
+          title="Belum ada kategori."
+          body="Kategori dibuat otomatis saat sinkronisasi supplier pertama."
+        />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="grid gap-3 xl:grid-cols-2">
           {categories.map((c) => (
-            <li key={c.id} className="rounded-lg border border-border bg-card p-4">
+            <li
+              key={c.id}
+              className={cn(
+                "rounded-xl border bg-card p-5",
+                c.isBlocked ? "border-kunyit/70" : "border-garis",
+                !c.isActive && "bg-card/60",
+              )}
+            >
               <form action={updateCategoryAction} className="flex flex-col gap-4">
                 <input type="hidden" name="id" value={c.id} />
                 <input type="hidden" name="back" value="/admin/kategori" />
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-h3">{c.name}</h2>
-                  <span className="text-caption text-muted-foreground">{c.productCount} produk</span>
+                  <h3 className="text-h3">{c.name}</h3>
+                  <span className="rounded-full bg-krem px-2 py-0.5 text-caption tabular-nums text-muted-foreground">
+                    {c.productCount} produk
+                  </span>
                   {c.isBlocked ? <Badge variant="warning">Diblokir</Badge> : null}
                   {c.isFeatured ? <Badge variant="accent">Unggulan</Badge> : null}
                 </div>
-                <div className="flex flex-wrap gap-x-6 gap-y-2 text-body">
-                  <label className="inline-flex items-center gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-garis bg-card px-3 text-caption font-medium text-muted-foreground transition-colors has-checked:border-hijau-kedai has-checked:bg-hijau-muda has-checked:text-hijau-kedai">
                     <input
                       type="checkbox"
                       name="isActive"
                       defaultChecked={c.isActive}
-                      className="size-5 accent-primary"
+                      className="size-4 accent-primary"
                     />
                     Tampil di katalog
                   </label>
-                  <label className="inline-flex items-center gap-2">
+                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-garis bg-card px-3 text-caption font-medium text-muted-foreground transition-colors has-checked:border-kunyit has-checked:bg-kunyit-muda has-checked:text-tinta">
                     <input
                       type="checkbox"
                       name="isFeatured"
                       defaultChecked={c.isFeatured}
-                      className="size-5 accent-primary"
+                      className="size-4 accent-primary"
                     />
-                    Kategori unggulan di beranda
+                    Unggulan di beranda
                   </label>
-                  <label className="inline-flex items-center gap-2">
+                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-garis bg-card px-3 text-caption font-medium text-muted-foreground transition-colors has-checked:border-destructive/50 has-checked:bg-destructive/10 has-checked:text-destructive">
                     <input
                       type="checkbox"
                       name="isBlocked"
                       defaultChecked={c.isBlocked}
-                      className="size-5 accent-primary"
-                      aria-describedby={`blok-${c.id}`}
+                      className="size-4 accent-primary"
+                      aria-describedby="catatan-blokir"
                     />
                     Blokir kategori
                   </label>
                 </div>
-                <p id={`blok-${c.id}`} className="-mt-2 text-caption text-muted-foreground">
-                  Memblokir menolak semua produk di kategori ini, termasuk yang masuk dari sinkronisasi
-                  berikutnya.
-                </p>
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="flex flex-col gap-1">
                     <label htmlFor={`mode-${c.id}`} className="text-caption text-muted-foreground">
@@ -286,7 +310,7 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
                       id={`mode-${c.id}`}
                       name="pricingMode"
                       defaultValue={c.pricingMode ?? ""}
-                      className="h-11 rounded-md border border-input bg-card px-3 text-body"
+                      className="h-11 rounded-lg border border-input bg-card px-3 text-body"
                     >
                       <option value="">Ikuti aturan global</option>
                       <option value="PERCENT">Markup persen</option>
@@ -311,7 +335,7 @@ async function AdminCategories({ searchParams }: Pick<PageProps<"/admin/kategori
                       }
                     />
                   </div>
-                  <Button type="submit" variant="secondary">
+                  <Button type="submit" variant="outline" className="ml-auto">
                     Simpan
                   </Button>
                 </div>

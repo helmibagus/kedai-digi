@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Pagination } from "@/components/catalog/pagination";
+import { AdminEmpty, AdminHeader, AdminSearch, AdminTabs } from "@/components/admin/ui";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -120,34 +121,48 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-h1">Kurasi produk</h1>
-          <p className="text-body text-muted-foreground">
-            Produk baru dari supplier masuk sebagai draft dan baru tampil setelah disetujui.
-          </p>
-        </div>
-        <form action={syncNowAction} className="flex flex-col items-end gap-1">
-          <input type="hidden" name="back" value={back} />
-          <Button type="submit" variant="outline" disabled={!hasSupplier}>
-            <RefreshCw aria-hidden="true" /> Sinkronkan sekarang
-          </Button>
-          {connection ? (
-            <span
-              className={cn("text-caption", connection.ok ? "text-muted-foreground" : "text-destructive")}
-            >
-              {connection.text}
+      <AdminHeader
+        title="Kurasi produk"
+        description={
+          <>
+            Produk baru dari supplier masuk sebagai draft dan baru tampil setelah disetujui. Judul, poin
+            &ldquo;Yang kamu dapat&rdquo;, dan deskripsi bisa diedit per produk; suntingan manual tidak
+            ditimpa sinkronisasi.
+          </>
+        }
+        actions={
+          <form
+            action={syncNowAction}
+            className="flex items-center gap-3 rounded-xl border border-garis bg-card py-2 pr-2 pl-3.5"
+          >
+            <input type="hidden" name="back" value={back} />
+            <span className="flex flex-col text-caption leading-snug">
+              <span className="flex items-center gap-1.5 font-semibold">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-2 rounded-full",
+                    connection?.ok ? "bg-hijau-daun" : connection ? "bg-destructive" : "bg-tinta-redup/40",
+                  )}
+                />
+                <span className={connection && !connection.ok ? "text-destructive" : ""}>
+                  {connection?.text ?? "Supplier belum terhubung"}
+                </span>
+              </span>
+              <span className="text-muted-foreground">
+                {lastRun
+                  ? `Sinkron terakhir ${formatDateTimeWib(lastRun.startedAt)}, ${lastRun.status === "SUCCEEDED" ? "berhasil" : lastRun.status === "RUNNING" ? "berjalan" : "gagal"}`
+                  : hasSupplier
+                    ? "Belum pernah disinkronkan"
+                    : "Hubungkan supplier di pengaturan"}
+              </span>
             </span>
-          ) : null}
-          <span className="text-caption text-muted-foreground">
-            {lastRun
-              ? `Terakhir: ${formatDateTimeWib(lastRun.startedAt)} · ${lastRun.status === "SUCCEEDED" ? "berhasil" : lastRun.status === "RUNNING" ? "berjalan" : "gagal"}`
-              : hasSupplier
-                ? "Belum pernah disinkronkan"
-                : "Supplier belum terhubung"}
-          </span>
-        </form>
-      </div>
+            <Button type="submit" size="sm" disabled={!hasSupplier}>
+              <RefreshCw aria-hidden="true" /> Sinkronkan
+            </Button>
+          </form>
+        }
+      />
 
       {notice ? (
         <Alert variant={notice.tone === "success" ? "success" : "warning"} role="status">
@@ -155,79 +170,68 @@ async function AdminProducts({ searchParams }: Pick<PageProps<"/admin/produk">, 
         </Alert>
       ) : null}
 
-      <p className="max-w-3xl text-caption text-muted-foreground">
-        Judul, poin &ldquo;Yang kamu dapat&rdquo;, dan deskripsi bisa diedit per produk (buka produk → Edit
-        konten). Suntingan manual tidak akan ditimpa sinkronisasi supplier.
-      </p>
-
-      <nav aria-label="Status produk" className="-mx-4 overflow-x-auto px-4">
-        <ul className="flex gap-1 border-b border-border">
-          {TABS.map((t) => (
-            <li key={t.key}>
-              <Link
-                href={href({ status: t.key })}
-                aria-current={filter === t.key ? "page" : undefined}
-                className={cn(
-                  "inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-label",
-                  filter === t.key
-                    ? "border-primary text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t.label}
-                <span className="rounded-sm bg-secondary px-1.5 text-caption">{counts[t.key]}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      <form action="/admin/produk" className="flex max-w-md gap-2" role="search">
-        <input type="hidden" name="status" value={filter} />
-        {showAll ? <input type="hidden" name="semua" value="1" /> : null}
-        <label htmlFor="cari-admin" className="sr-only">
-          Cari nama produk atau ID supplier
-        </label>
-        <Input
-          id="cari-admin"
-          name="q"
-          defaultValue={q}
-          placeholder="Nama produk atau ID supplier"
-          maxLength={80}
+      <div className="flex flex-col gap-3">
+        <AdminTabs
+          label="Status produk"
+          items={TABS.map((t) => ({
+            href: href({ status: t.key }),
+            label: t.label,
+            active: filter === t.key,
+            count: counts[t.key],
+            attention: t.key === "DRAFT" || t.key === "harga",
+          }))}
         />
-        <Button type="submit" variant="secondary">
-          Cari
-        </Button>
-      </form>
-
-      <p className="-mt-2 text-caption text-muted-foreground">
-        {showAll ? (
-          <>
-            Menampilkan semua produk, termasuk yang stoknya habis atau dikirim manual (tidak tampil di toko).{" "}
-            <Link href={href({ hal: 1, semua: false })} className="text-primary underline">
-              Hanya yang bisa dijual
-            </Link>
-          </>
-        ) : (
-          <>
-            Hanya produk yang bisa dijual (stok ada, pengiriman otomatis).
-            {result.hidden > 0 ? (
-              <>
-                {" "}
-                {result.hidden} lainnya disembunyikan.{" "}
-                <Link href={href({ hal: 1, semua: true })} className="text-primary underline">
-                  Tampilkan semua
-                </Link>
-              </>
-            ) : null}
-          </>
-        )}
-      </p>
+        <AdminSearch
+          action="/admin/produk"
+          label="Cari nama produk atau ID supplier"
+          placeholder="Nama produk atau ID supplier"
+          defaultValue={q}
+          maxLength={80}
+          hidden={{ status: filter, semua: showAll ? "1" : undefined }}
+        />
+        <p className="text-caption text-muted-foreground">
+          {showAll ? (
+            <>
+              Menampilkan semua produk, termasuk yang stoknya habis atau dikirim manual (tidak tampil di
+              toko).{" "}
+              <Link
+                href={href({ hal: 1, semua: false })}
+                className="font-semibold text-hijau-kedai hover:underline"
+              >
+                Hanya yang bisa dijual
+              </Link>
+            </>
+          ) : (
+            <>
+              Hanya produk yang bisa dijual (stok ada, pengiriman otomatis).
+              {result.hidden > 0 ? (
+                <>
+                  {" "}
+                  {result.hidden} lainnya disembunyikan.{" "}
+                  <Link
+                    href={href({ hal: 1, semua: true })}
+                    className="font-semibold text-hijau-kedai hover:underline"
+                  >
+                    Tampilkan semua
+                  </Link>
+                </>
+              ) : null}
+            </>
+          )}
+        </p>
+      </div>
 
       {result.items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border bg-card px-4 py-10 text-center text-body text-muted-foreground">
-          Tidak ada produk di sini.
-        </p>
+        <AdminEmpty
+          title={filter === "DRAFT" ? "Tidak ada produk yang menunggu kurasi." : "Tidak ada produk di sini."}
+          body={
+            q
+              ? `Pencarian: “${q}”.`
+              : filter === "DRAFT"
+                ? "Produk baru muncul di sini setelah sinkronisasi supplier."
+                : undefined
+          }
+        />
       ) : filter === "harga" ? (
         <PriceReviewTable items={result.items} back={back} canPrice={canPrice} />
       ) : (
@@ -273,14 +277,14 @@ function SupplierCell({ item }: { item: Item }) {
   if (!sp) return <span className="text-muted-foreground">—</span>;
   return (
     <div className="flex flex-col">
-      <span className="font-mono text-kode">
+      <span className="font-mono text-caption">
         {sp.supplier.code}:{sp.externalId}
       </span>
       <span className="text-caption text-muted-foreground">
         {sp.supplierCurrency === "IDR"
           ? formatRupiah(sp.costIdr ?? 0n)
           : `${sp.supplierCurrency} ${sp.supplierPrice.toString()} ≈ ${sp.costIdr ? formatRupiah(sp.costIdr) : "?"}`}
-        {sp.isAvailable ? "" : " · stok habis"}
+        {sp.isAvailable ? "" : ", stok habis"}
       </span>
     </div>
   );
@@ -290,10 +294,10 @@ function CurationTable({ items, back, filter }: { items: Item[]; back: string; f
   return (
     <form action={curateProductsAction} className="flex flex-col gap-4">
       <input type="hidden" name="back" value={back} />
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
-        <table className="w-full min-w-[760px] text-left text-body">
+      <div className="overflow-x-auto rounded-xl border border-garis bg-card">
+        <table className="kd-tabel min-w-[760px]">
           <caption className="sr-only">Daftar produk</caption>
-          <thead className="border-b border-border text-caption text-muted-foreground">
+          <thead>
             <tr>
               <th scope="col" className="w-10 px-3 py-2">
                 <span className="sr-only">Pilih</span>
@@ -302,7 +306,7 @@ function CurationTable({ items, back, filter }: { items: Item[]; back: string; f
                 Produk
               </th>
               <th scope="col" className="px-3 py-2">
-                Supplier · modal
+                Supplier / modal
               </th>
               <th scope="col" className="px-3 py-2 text-right">
                 Harga jual
@@ -315,7 +319,7 @@ function CurationTable({ items, back, filter }: { items: Item[]; back: string; f
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody>
             {items.map((item) => {
               const cost = costOf(item);
               return (
@@ -331,15 +335,13 @@ function CurationTable({ items, back, filter }: { items: Item[]; back: string; f
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex flex-col gap-0.5">
-                      <Link href={`/admin/produk/${item.id}`} className="text-label hover:underline">
-                        {presentName(item.name).title}
-                      </Link>
+                      <Link href={`/admin/produk/${item.id}`}>{presentName(item.name).title}</Link>
                       <span className="flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground">
                         <ContentBadge source={item.contentSource} />
                         {item.category?.name ?? "Tanpa kategori"}
                         {item.category?.isBlocked ? " (diblokir)" : ""}
                         {item.status === "APPROVED" ? (
-                          <Link href={`/produk/${item.slug}`} className="underline" target="_blank">
+                          <Link href={`/produk/${item.slug}`} className="font-medium" target="_blank">
                             Lihat di toko
                           </Link>
                         ) : null}
@@ -350,7 +352,12 @@ function CurationTable({ items, back, filter }: { items: Item[]; back: string; f
                     <SupplierCell item={item} />
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">{formatRupiah(item.sellingPrice)}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">
+                  <td
+                    className={cn(
+                      "text-right tabular-nums",
+                      cost !== null && item.sellingPrice - cost < 0n ? "text-destructive" : "text-hijau-daun",
+                    )}
+                  >
                     {cost !== null ? formatRupiah(item.sellingPrice - cost) : "—"}
                   </td>
                   <td className="px-3 py-3 text-caption text-muted-foreground">
@@ -366,22 +373,40 @@ function CurationTable({ items, back, filter }: { items: Item[]; back: string; f
         </table>
       </div>
 
-      <fieldset className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-        <legend className="px-1 text-label">Aksi untuk produk terpilih</legend>
-        <div className="flex flex-wrap items-end gap-3">
+      <fieldset className="z-10 sm:sticky sm:bottom-3 flex flex-col gap-2 rounded-xl bg-hijau-tua p-3 text-krem shadow-angkat sm:p-4">
+        <legend className="sr-only">Aksi untuk produk terpilih</legend>
+        <p className="text-caption font-semibold text-krem/80">Aksi untuk produk yang dicentang</p>
+        <div className="flex flex-wrap items-end gap-2">
           {filter !== "APPROVED" ? (
-            <Button type="submit" name="intent" value="approve">
+            <Button
+              type="submit"
+              name="intent"
+              value="approve"
+              className="bg-kunyit text-tinta hover:bg-kunyit/90"
+            >
               Setujui
             </Button>
           ) : null}
-          <div className="flex min-w-64 flex-1 flex-col gap-1">
-            <label htmlFor="alasan" className="text-caption text-muted-foreground">
+          <div className="flex min-w-56 flex-1 flex-col gap-1">
+            <label htmlFor="alasan" className="sr-only">
               Alasan (wajib untuk menolak / menonaktifkan)
             </label>
-            <Input id="alasan" name="reason" maxLength={300} placeholder="Mis. produk melanggar kebijakan" />
+            <Input
+              id="alasan"
+              name="reason"
+              maxLength={300}
+              placeholder="Alasan menolak / menonaktifkan (wajib)"
+              className="border-putih/20 bg-putih/10 text-putih placeholder:text-krem/60"
+            />
           </div>
           {filter !== "INACTIVE" ? (
-            <Button type="submit" name="intent" value="deactivate" variant="outline">
+            <Button
+              type="submit"
+              name="intent"
+              value="deactivate"
+              variant="outline"
+              className="border-putih/30 bg-transparent text-krem hover:bg-putih/10 hover:text-putih"
+            >
               Nonaktifkan
             </Button>
           ) : null}
@@ -405,26 +430,40 @@ function PriceReviewTable({ items, back, canPrice }: { items: Item[]; back: stri
         const change =
           item.sellingPrice > 0n ? Number(((next - item.sellingPrice) * 1000n) / item.sellingPrice) / 10 : 0;
         return (
-          <li key={item.id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+          <li
+            key={item.id}
+            className="flex flex-col gap-4 rounded-xl border border-kunyit/60 bg-card p-4 sm:p-5"
+          >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex flex-col gap-0.5">
-                <Link href={`/admin/produk/${item.id}`} className="text-label hover:underline">
+                <Link href={`/admin/produk/${item.id}`} className="text-label font-semibold hover:underline">
                   {presentName(item.name).title}
                 </Link>
                 <SupplierCell item={item} />
               </div>
               <div className="text-right">
-                <p className="text-body tabular-nums">
-                  {formatRupiah(item.sellingPrice)} → <strong>{formatRupiah(next)}</strong>
+                <p className="flex items-baseline justify-end gap-2 tabular-nums">
+                  <span className="text-body text-muted-foreground line-through">
+                    {formatRupiah(item.sellingPrice)}
+                  </span>
+                  <strong className="text-h3">{formatRupiah(next)}</strong>
                 </p>
-                <p className="text-caption text-muted-foreground">
-                  {change > 0 ? "+" : ""}
-                  {change}% · margin baru {cost !== null ? formatRupiah(next - cost) : "—"}
+                <p className="text-caption">
+                  <span className={cn("font-semibold", change > 0 ? "text-warning" : "text-hijau-daun")}>
+                    {change > 0 ? "+" : ""}
+                    {change}%
+                  </span>{" "}
+                  <span className="text-muted-foreground">
+                    margin baru {cost !== null ? formatRupiah(next - cost) : "—"}
+                  </span>
                 </p>
               </div>
             </div>
             {canPrice ? (
-              <form action={reviewPriceAction} className="flex flex-wrap items-end gap-3">
+              <form
+                action={reviewPriceAction}
+                className="flex flex-wrap items-end gap-3 border-t border-dashed border-garis pt-4"
+              >
                 <input type="hidden" name="back" value={back} />
                 <input type="hidden" name="id" value={item.id} />
                 <Button type="submit" name="intent" value="approve">

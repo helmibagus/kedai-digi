@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { ReauthFields } from "@/components/admin/reauth-fields";
 import { Pagination } from "@/components/catalog/pagination";
+import { Pill } from "@/components/admin/pill";
+import { AdminEmpty, AdminHeader, AdminTabs } from "@/components/admin/ui";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +34,14 @@ const STATUS_LABEL: Record<PaymentStatus, string> = {
   EXPIRED: "Kedaluwarsa",
   FAILED: "Gagal",
   REFUNDED: "Dikembalikan",
+};
+const PAY_TONE: Record<PaymentStatus, "ok" | "wait" | "bad" | "muted"> = {
+  PENDING: "wait",
+  WAITING_PAYMENT: "wait",
+  PAID: "ok",
+  EXPIRED: "muted",
+  FAILED: "bad",
+  REFUNDED: "bad",
 };
 const FILTERS = PAYMENT_FILTERS;
 type Filter = PaymentFilter;
@@ -81,12 +91,10 @@ async function Payments({ searchParams }: Pick<PageProps<"/admin/pembayaran">, "
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-h1">Pembayaran</h1>
-        <p className="text-body text-muted-foreground">
-          Gateway QRIS, batas deposit, dan seluruh transaksi pembayaran.
-        </p>
-      </div>
+      <AdminHeader
+        title="Pembayaran"
+        description="Gateway QRIS, batas deposit, dan seluruh transaksi pembayaran."
+      />
       {pesan && MESSAGES[pesan] ? (
         <Alert variant={MESSAGES[pesan].tone}>
           {MESSAGES[pesan].text}
@@ -94,7 +102,7 @@ async function Payments({ searchParams }: Pick<PageProps<"/admin/pembayaran">, "
         </Alert>
       ) : null}
 
-      <section className="grid gap-3 sm:grid-cols-3">
+      <section className="grid overflow-hidden rounded-xl border border-garis bg-card sm:grid-cols-3 sm:divide-x sm:divide-garis max-sm:divide-y max-sm:divide-garis">
         <Stat label="Deposit QRIS" value={live ? "Aktif" : "Nonaktif"} tone={live ? "ok" : "muted"} />
         <Stat
           label="Gateway"
@@ -103,136 +111,126 @@ async function Payments({ searchParams }: Pick<PageProps<"/admin/pembayaran">, "
         />
         <Stat
           label="30 hari terakhir"
-          value={`${paid30.count} bayar · ${formatRupiah(paid30.gross)}`}
-          hint={`Diterima via webhook · biaya gateway ${formatRupiah(paid30.fee)}`}
+          value={formatRupiah(paid30.gross)}
+          hint={`${paid30.count} pembayaran via webhook, biaya gateway ${formatRupiah(paid30.fee)}`}
         />
       </section>
 
-      <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
-        <h2 className="text-h3">Koneksi QRISGate</h2>
-        {adapter?.code === "qrisgate" ? (
-          <Alert variant="success">QRISGATE_API_KEY dan QRISGATE_WEBHOOK_SECRET terpasang.</Alert>
-        ) : adapter?.code === "mock" ? (
-          <Alert variant="info">Development: memakai gateway tiruan. Pembayaran bisa disimulasikan.</Alert>
-        ) : (
-          <Alert variant="warning">
-            Belum terhubung. Tambahkan QRISGATE_API_KEY dan QRISGATE_WEBHOOK_SECRET (Sensitive) di Vercel,
-            lalu redeploy.
-          </Alert>
-        )}
-        <dl className="grid gap-2 text-body sm:grid-cols-[12rem_1fr]">
-          <dt className="text-muted-foreground">Webhook URL</dt>
-          <dd>
-            <code className="break-all rounded-sm bg-secondary px-1.5 py-0.5 text-caption">{webhookUrl}</code>
-            <p className="text-caption text-muted-foreground">
-              Tempel di pengaturan webhook dashboard QRISGate.
-            </p>
-          </dd>
-          <dt className="text-muted-foreground">Webhook terakhir</dt>
-          <dd>
-            {lastWebhook
-              ? `${formatDateTimeWib(lastWebhook.createdAt)} (${lastWebhook.provider})`
-              : "Belum ada"}
-          </dd>
-          <dt className="text-muted-foreground">Cek status otomatis</dt>
-          <dd>
-            {adapter && !adapter.supportsStatusCheck
-              ? "Tidak tersedia di gateway ini. Pembayaran yang tidak ter-webhook dicocokkan manual di halaman Deposit."
-              : adapter
-                ? "Tersedia"
-                : "—"}
-          </dd>
-        </dl>
-        <p className="text-caption text-muted-foreground">
-          QRISGate mendeteksi pembayaran dari notifikasi aplikasi merchant di HP Android. Pastikan HP itu
-          tetap menyala, online, dan aplikasi pendengarnya berjalan.
-        </p>
-      </section>
-
-      {canConfigure ? (
-        <form
-          action={savePaymentSettingsAction}
-          className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
-        >
-          <h2 className="text-h3">Pengaturan deposit</h2>
-          <label className="flex items-center gap-2 text-label">
-            <input
-              type="checkbox"
-              name="qrisEnabled"
-              defaultChecked={config.qrisEnabled}
-              className="size-4"
-            />
-            Aktifkan deposit QRIS untuk pelanggan
-          </label>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field name="minDeposit" label="Minimum deposit (Rp)" value={config.minDeposit.toString()} />
-            <Field
-              name="maxDeposit"
-              label="Maksimum per transaksi (Rp)"
-              value={config.maxDeposit.toString()}
-            />
-            <Field
-              name="dailyMaxPerUser"
-              label="Batas per pelanggan per hari (Rp)"
-              value={config.dailyMaxPerUser.toString()}
-            />
-            <Field
-              name="maxOpenPerUser"
-              label="Deposit menunggu bayar per pelanggan"
-              value={String(config.maxOpenPerUser)}
-            />
-            <Field
-              name="expirationMinutes"
-              label="Masa berlaku QR (menit, gateway tiruan)"
-              value={String(config.expirationMinutes)}
-            />
-            <Field
-              name="feePerTransaction"
-              label="Biaya gateway per transaksi (Rp)"
-              value={config.feePerTransaction.toString()}
-            />
-          </div>
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <section className="flex flex-col gap-3 rounded-xl border border-garis bg-card p-5">
+          <h2 className="text-h3">Koneksi QRISGate</h2>
+          {adapter?.code === "qrisgate" ? (
+            <Alert variant="success">QRISGATE_API_KEY dan QRISGATE_WEBHOOK_SECRET terpasang.</Alert>
+          ) : adapter?.code === "mock" ? (
+            <Alert variant="info">Development: memakai gateway tiruan. Pembayaran bisa disimulasikan.</Alert>
+          ) : (
+            <Alert variant="warning">
+              Belum terhubung. Tambahkan QRISGATE_API_KEY dan QRISGATE_WEBHOOK_SECRET (Sensitive) di Vercel,
+              lalu redeploy.
+            </Alert>
+          )}
+          <dl className="grid gap-x-4 gap-y-2.5 text-caption sm:grid-cols-[10rem_1fr]">
+            <dt className="text-muted-foreground">Webhook URL</dt>
+            <dd>
+              <code className="block rounded-md bg-krem px-2 py-1 font-mono text-caption break-all ring-1 ring-garis">
+                {webhookUrl}
+              </code>
+              <p className="text-caption text-muted-foreground">
+                Tempel di pengaturan webhook dashboard QRISGate.
+              </p>
+            </dd>
+            <dt className="text-muted-foreground">Webhook terakhir</dt>
+            <dd>
+              {lastWebhook
+                ? `${formatDateTimeWib(lastWebhook.createdAt)} (${lastWebhook.provider})`
+                : "Belum ada"}
+            </dd>
+            <dt className="text-muted-foreground">Cek status otomatis</dt>
+            <dd>
+              {adapter && !adapter.supportsStatusCheck
+                ? "Tidak tersedia di gateway ini. Pembayaran yang tidak ter-webhook dicocokkan manual di halaman Deposit."
+                : adapter
+                  ? "Tersedia"
+                  : "—"}
+            </dd>
+          </dl>
           <p className="text-caption text-muted-foreground">
-            Batas harian menghitung deposit yang dibayar dan yang sedang menunggu. Masa berlaku QR untuk
-            QRISGate ditentukan oleh QRISGate.
+            QRISGate mendeteksi pembayaran dari notifikasi aplikasi merchant di HP Android. Pastikan HP itu
+            tetap menyala, online, dan aplikasi pendengarnya berjalan.
           </p>
-          <ReauthFields id="payment-settings" />
-          <Button type="submit" className="w-fit">
-            Simpan pengaturan
-          </Button>
-        </form>
-      ) : null}
+        </section>
+
+        {canConfigure ? (
+          <form
+            action={savePaymentSettingsAction}
+            className="flex flex-col gap-4 rounded-xl border border-garis bg-card p-5"
+          >
+            <h2 className="text-h3">Pengaturan deposit</h2>
+            <label className="flex items-center gap-3 rounded-lg bg-krem px-3 py-2.5 text-label font-medium">
+              <input
+                type="checkbox"
+                name="qrisEnabled"
+                defaultChecked={config.qrisEnabled}
+                className="size-5 accent-primary"
+              />
+              Aktifkan deposit QRIS untuk pelanggan
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field name="minDeposit" label="Minimum deposit (Rp)" value={config.minDeposit.toString()} />
+              <Field
+                name="maxDeposit"
+                label="Maksimum per transaksi (Rp)"
+                value={config.maxDeposit.toString()}
+              />
+              <Field
+                name="dailyMaxPerUser"
+                label="Batas per pelanggan per hari (Rp)"
+                value={config.dailyMaxPerUser.toString()}
+              />
+              <Field
+                name="maxOpenPerUser"
+                label="Deposit menunggu bayar per pelanggan"
+                value={String(config.maxOpenPerUser)}
+              />
+              <Field
+                name="expirationMinutes"
+                label="Masa berlaku QR (menit, gateway tiruan)"
+                value={String(config.expirationMinutes)}
+              />
+              <Field
+                name="feePerTransaction"
+                label="Biaya gateway per transaksi (Rp)"
+                value={config.feePerTransaction.toString()}
+              />
+            </div>
+            <p className="text-caption text-muted-foreground">
+              Batas harian menghitung deposit yang dibayar dan yang sedang menunggu. Masa berlaku QR untuk
+              QRISGate ditentukan oleh QRISGate.
+            </p>
+            <ReauthFields id="payment-settings" />
+            <Button type="submit" className="w-fit">
+              Simpan pengaturan
+            </Button>
+          </form>
+        ) : null}
+      </div>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-h3">Transaksi</h2>
-        <nav aria-label="Filter pembayaran" className="-mx-4 overflow-x-auto px-4">
-          <ul className="flex gap-1 border-b border-border">
-            {FILTERS.map((f) => (
-              <li key={f}>
-                <Link
-                  href={`/admin/pembayaran?filter=${f}`}
-                  aria-current={filter === f ? "page" : undefined}
-                  className={cn(
-                    "inline-flex whitespace-nowrap border-b-2 px-3 py-2 text-label",
-                    filter === f
-                      ? "border-primary text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {FILTER_LABEL[f]}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <AdminTabs
+          label="Filter pembayaran"
+          items={FILTERS.map((f) => ({
+            href: `/admin/pembayaran?filter=${f}`,
+            label: FILTER_LABEL[f],
+            active: filter === f,
+          }))}
+        />
         {items.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border bg-card px-4 py-10 text-center text-body text-muted-foreground">
-            Belum ada transaksi.
-          </p>
+          <AdminEmpty title="Belum ada transaksi di filter ini." />
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border bg-card">
-            <table className="w-full text-left text-caption">
-              <thead className="border-b border-border text-muted-foreground">
+          <div className="overflow-x-auto rounded-xl border border-garis bg-card">
+            <table className="kd-tabel">
+              <thead>
                 <tr>
                   <th className="px-3 py-2 font-medium">Kode</th>
                   <th className="px-3 py-2 font-medium">Pelanggan</th>
@@ -242,25 +240,27 @@ async function Payments({ searchParams }: Pick<PageProps<"/admin/pembayaran">, "
                   <th className="px-3 py-2 font-medium">Dibayar</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {items.map((p) => (
                   <tr key={p.id}>
                     <td className="px-3 py-2">
-                      <Link href={`/admin/deposits?q=${p.reference}`} className="font-mono underline">
+                      <Link href={`/admin/deposits?q=${p.reference}`} className="font-mono">
                         {p.reference}
                       </Link>
-                      <div className="text-muted-foreground">{p.provider}</div>
+                      <div className="text-caption text-muted-foreground">{p.provider}</div>
                     </td>
                     <td className="px-3 py-2">{p.user.email}</td>
                     <td className="px-3 py-2 text-right tabular-nums">
                       {formatRupiah(p.amount)}
                       {p.fee > 0n ? (
-                        <div className="text-muted-foreground">biaya {formatRupiah(p.fee)}</div>
+                        <div className="text-caption text-muted-foreground">biaya {formatRupiah(p.fee)}</div>
                       ) : null}
                     </td>
                     <td className="px-3 py-2">
-                      {STATUS_LABEL[p.status]}
-                      {p.reviewFlag ? <div className="text-warning">perlu ditinjau</div> : null}
+                      <span className="flex flex-wrap gap-1">
+                        <Pill tone={PAY_TONE[p.status]}>{STATUS_LABEL[p.status]}</Pill>
+                        {p.reviewFlag ? <Pill tone="wait">Perlu ditinjau</Pill> : null}
+                      </span>
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">{formatDateTimeWib(p.createdAt)}</td>
                     <td className="px-3 py-2 whitespace-nowrap">
@@ -305,15 +305,20 @@ function Stat({
   tone?: "ok" | "muted";
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-4">
+    <div className="flex flex-col gap-0.5 px-5 py-4">
       <span className="text-caption text-muted-foreground">{label}</span>
       <span
         className={cn(
-          "text-label",
-          tone === "ok" && "text-success",
+          "flex items-center gap-2 text-h3 leading-tight font-bold tabular-nums",
           tone === "muted" && "text-muted-foreground",
         )}
       >
+        {tone ? (
+          <span
+            aria-hidden="true"
+            className={cn("size-2.5 rounded-full", tone === "ok" ? "bg-hijau-daun" : "bg-tinta-redup/40")}
+          />
+        ) : null}
         {value}
       </span>
       {hint ? <span className="text-caption text-muted-foreground">{hint}</span> : null}

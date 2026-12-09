@@ -1,10 +1,11 @@
-import { ArrowLeft } from "lucide-react";
 import { getProductForEdit } from "@/server/catalog/admin-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/account/app-shell";
+import { Pill } from "@/components/admin/pill";
+import { AdminHeader } from "@/components/admin/ui";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,13 @@ const NOTICES: Record<string, { tone: "success" | "warning"; text: string }> = {
     text: "Perubahan disimpan. Konten ini tidak akan ditimpa sinkronisasi supplier.",
   },
   "tidak-valid": { tone: "warning", text: "Judul minimal 3 dan maksimal 90 karakter." },
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  DRAFT: "Menunggu kurasi",
+  APPROVED: "Aktif di toko",
+  REJECTED: "Ditolak",
+  INACTIVE: "Nonaktif",
 };
 
 const textareaClass =
@@ -55,22 +63,14 @@ async function EditProduct({
 
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        href="/admin/produk"
-        className="inline-flex items-center gap-1 text-label text-primary hover:underline"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" /> Kembali ke kurasi
-      </Link>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-h1">Edit produk</h1>
-          <p className="text-body text-muted-foreground">
-            {product.category?.name ?? "Tanpa kategori"} · {formatRupiah(product.sellingPrice)} · status{" "}
-            {product.status}
-            {raw ? ` · ${raw.supplier.code}:${raw.externalId}` : ""}
-          </p>
-          <p className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
-            Konten saat ini:{" "}
+      <AdminHeader
+        back={{ href: "/admin/produk", label: "Kembali ke kurasi" }}
+        title={title}
+        meta={
+          <>
+            <Pill tone={product.status === "APPROVED" ? "ok" : product.status === "DRAFT" ? "wait" : "muted"}>
+              {STATUS_LABEL[product.status]}
+            </Pill>
             <Badge
               variant={
                 product.contentSource === "SUPPLIER"
@@ -86,19 +86,34 @@ async function EditProduct({
                   ? "Hasil AI"
                   : "Suntingan manual"}
             </Badge>
-            {product.localizedAt ? `diperbarui ${formatDateTimeWib(product.localizedAt)}` : null}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {product.status === "APPROVED" ? (
+            <span className="text-caption text-muted-foreground">
+              {product.category?.name ?? "Tanpa kategori"}
+            </span>
+            <span className="text-caption font-semibold tabular-nums">
+              {formatRupiah(product.sellingPrice)}
+            </span>
+            {raw ? (
+              <span className="rounded-md bg-card px-1.5 py-0.5 font-mono text-caption ring-1 ring-garis">
+                {raw.supplier.code}:{raw.externalId}
+              </span>
+            ) : null}
+            {product.localizedAt ? (
+              <span className="text-caption text-muted-foreground">
+                Konten diperbarui {formatDateTimeWib(product.localizedAt)}
+              </span>
+            ) : null}
+          </>
+        }
+        actions={
+          product.status === "APPROVED" ? (
             <Button asChild variant="outline">
               <Link href={`/produk/${product.slug}`} target="_blank">
                 Lihat di toko
               </Link>
             </Button>
-          ) : null}
-        </div>
-      </div>
+          ) : null
+        }
+      />
 
       {notice ? (
         <Alert variant={notice.tone} role="status">
@@ -114,8 +129,9 @@ async function EditProduct({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
         <form
           action={updateProductContentAction}
-          className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
+          className="flex flex-col gap-5 rounded-xl border border-garis bg-card p-5 sm:p-6"
         >
+          <h2 className="text-h3">Konten di toko</h2>
           <input type="hidden" name="id" value={product.id} />
           <div className="flex flex-col gap-1">
             <label htmlFor="title" className="text-label">
@@ -160,16 +176,19 @@ async function EditProduct({
               kontak otomatis dihapus.
             </span>
           </div>
-          <div>
+          <div className="sticky bottom-3 -mx-2 flex items-center justify-between gap-3 rounded-lg bg-card/95 px-2 py-2 backdrop-blur">
+            <span className="text-caption text-muted-foreground">
+              Suntingan manual tidak ditimpa sinkronisasi.
+            </span>
             <Button type="submit">Simpan perubahan</Button>
           </div>
         </form>
 
         <section
           aria-labelledby="asli"
-          className="flex flex-col gap-3 rounded-lg border border-dashed border-border bg-card p-5"
+          className="flex flex-col gap-3 self-start rounded-xl border-2 border-dashed border-garis bg-krem/60 p-5 lg:sticky lg:top-8"
         >
-          <h2 id="asli" className="text-h3">
+          <h2 id="asli" className="text-label font-semibold">
             Teks asli supplier
           </h2>
           {raw ? (
