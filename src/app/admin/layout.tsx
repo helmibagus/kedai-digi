@@ -6,6 +6,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 // Menu admin lain (produk, pesanan, deposit, dst.) ditambahkan per phase (PRD 5).
 const NAV = [
   { href: "/admin", label: "Ringkasan" },
+  { href: "/admin/hypercare", label: "Hypercare" },
   { href: "/admin/pesanan", label: "Pesanan" },
   { href: "/admin/tiket", label: "Tiket" },
   { href: "/admin/pelanggan", label: "Pelanggan" },

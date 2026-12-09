@@ -16,6 +16,7 @@ export const metadata: Metadata = { title: "Pesanan" };
 
 const LABEL: Record<AdminOrderFilter, string> = {
   attention: "Perlu dicek",
+  refund: "Refund diajukan",
   ALL: "Semua",
   PROCESSING: "Diproses",
   UNKNOWN: "Tidak pasti",

@@ -61,6 +61,7 @@ export async function getUserOrder(userId: string, orderNumber: string) {
 
 export const ADMIN_ORDER_FILTERS = [
   "attention",
+  "refund",
   "ALL",
   "PROCESSING",
   "UNKNOWN",
@@ -77,7 +78,9 @@ export async function listAdminOrders(filter: AdminOrderFilter, page: number, q?
       ? {}
       : filter === "attention"
         ? { OR: [{ status: "UNKNOWN" }, { status: "PROCESSING", createdAt: { lt: minutesAgo(30) } }] }
-        : { status: filter as OrderStatus };
+        : filter === "refund"
+          ? { items: { some: { refunds: { some: { status: "PENDING_APPROVAL" } } } } }
+          : { status: filter as OrderStatus };
   const where: Prisma.OrderWhereInput = term
     ? /^KD-/i.test(term)
       ? { orderNumber: term.toUpperCase() }
@@ -133,13 +136,17 @@ export async function getAdminOrder(orderNumber: string) {
             },
           },
           refunds: {
+            orderBy: { createdAt: "asc" },
             select: {
+              id: true,
               amount: true,
               reason: true,
               type: true,
               status: true,
               createdAt: true,
               referenceKey: true,
+              requestedById: true,
+              requestedBy: { select: { email: true } },
             },
           },
           deliveryPayload: {

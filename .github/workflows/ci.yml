@@ -22,11 +22,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      # Hanya action milik GitHub (actions/*): pnpm lewat Corepack, versi dari "packageManager".
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
+      - run: corepack enable && pnpm --version
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
@@ -56,11 +56,11 @@ jobs:
       DIRECT_URL: postgresql://postgres:postgres@localhost:5432/kedai_ci
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      # Hanya action milik GitHub (actions/*): pnpm lewat Corepack, versi dari "packageManager".
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
+      - run: corepack enable && pnpm --version
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:validate
       - name: Apply migrations to a fresh database
@@ -127,11 +127,11 @@ jobs:
       HSTOCKPLUS_BASE_URL: http://127.0.0.1:4555/api/v2
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      # Hanya action milik GitHub (actions/*): pnpm lewat Corepack, versi dari "packageManager".
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
+      - run: corepack enable && pnpm --version
       - run: pnpm install --frozen-lockfile
       - name: Kunci acak sekali pakai
         run: |
@@ -158,11 +158,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      # Hanya action milik GitHub (actions/*): pnpm lewat Corepack, versi dari "packageManager".
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
+      - run: corepack enable && pnpm --version
       - run: pnpm install --frozen-lockfile
       # Gagal hanya untuk kerentanan high/critical di dependency produksi.
       - run: pnpm audit --prod --audit-level high

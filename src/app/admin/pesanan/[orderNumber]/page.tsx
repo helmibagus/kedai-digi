@@ -18,13 +18,23 @@ import { getAdminOrder } from "@/lib/orders/queries";
 import { ORDER_STATUS_LABEL } from "@/lib/orders/rules";
 import {
   adminRevealAction,
+  approveRefundAction,
   failUnknownAction,
   linkSupplierOrderAction,
   manualRefundAction,
+  rejectRefundAction,
+  requestRefundAction,
   syncItemAction,
 } from "../actions";
 
 export const metadata: Metadata = { title: "Detail pesanan" };
+
+const REFUND_STATUS = {
+  PENDING_APPROVAL: "menunggu persetujuan",
+  APPROVED: "disetujui",
+  COMPLETED: "selesai",
+  REJECTED: "ditolak",
+} as const;
 
 const MESSAGES: Record<string, { tone: "success" | "warning"; text: string }> = {
   "sync-ok": { tone: "success", text: "Status diambil dari supplier." },
@@ -37,6 +47,11 @@ const MESSAGES: Record<string, { tone: "success" | "warning"; text: string }> = 
   "gagal-refund": { tone: "success", text: "Item ditandai gagal dan dana dikembalikan ke saldo pelanggan." },
   "refund-ok": { tone: "success", text: "Refund dikirim ke saldo pelanggan." },
   "refund-ganda": { tone: "warning", text: "Refund ini sudah diproses sebelumnya." },
+  "refund-diajukan": {
+    tone: "success",
+    text: "Pengajuan refund dikirim. Saldo pelanggan berubah setelah disetujui FINANCE/ADMIN.",
+  },
+  "refund-ditolak": { tone: "success", text: "Pengajuan refund ditolak." },
   "reauth-gagal": { tone: "warning", text: "Password atau kode 2FA salah. Aksi tidak dijalankan." },
   "reauth-limit": { tone: "warning", text: "Terlalu banyak percobaan. Coba lagi beberapa menit lagi." },
 };
@@ -57,6 +72,7 @@ async function AdminOrder({ params, searchParams }: PageProps<"/admin/pesanan/[o
   const order = await getAdminOrder(orderNumber);
   if (!order) notFound();
   const canRefund = can(user.role, "refund.process");
+  const canRequestRefund = can(user.role, "refund.request");
   const canReveal = can(user.role, "delivery.reveal");
   const msg = pesan ? (MESSAGES[pesan] ?? { tone: "warning" as const, text: pesan.slice(0, 200) }) : null;
 
@@ -83,6 +99,8 @@ async function AdminOrder({ params, searchParams }: PageProps<"/admin/pesanan/[o
         const refunded = item.refunds
           .filter((r) => r.status === "COMPLETED")
           .reduce((s, r) => s + r.amount, 0n);
+        const pendingRefunds = item.refunds.filter((r) => r.status === "PENDING_APPROVAL");
+        const pendingTotal = pendingRefunds.reduce((s, r) => s + r.amount, 0n);
         const value = item.unitPrice * BigInt(item.quantity);
         return (
           <section key={item.id} className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5">
@@ -119,7 +137,9 @@ async function AdminOrder({ params, searchParams }: PageProps<"/admin/pesanan/[o
               <dt className="text-muted-foreground">Refund</dt>
               <dd>
                 {item.refunds.length
-                  ? item.refunds.map((r) => `${formatRupiah(r.amount)} (${r.type}, ${r.reason})`).join("; ")
+                  ? item.refunds
+                      .map((r) => `${formatRupiah(r.amount)} (${REFUND_STATUS[r.status]}, ${r.reason})`)
+                      .join("; ")
                   : "—"}
               </dd>
             </dl>
@@ -171,6 +191,77 @@ async function AdminOrder({ params, searchParams }: PageProps<"/admin/pesanan/[o
                   </Button>
                 </form>
               </div>
+            ) : null}
+
+            {pendingRefunds.map((r) => (
+              <div
+                key={r.id}
+                className="flex flex-col gap-3 rounded-md border border-warning/40 bg-warning-surface/40 p-4"
+              >
+                <p className="text-body">
+                  Pengajuan refund <span className="font-semibold">{formatRupiah(r.amount)}</span> oleh{" "}
+                  {r.requestedBy?.email ?? "staf"} · {formatDateTimeWib(r.createdAt)}
+                  <br />
+                  <span className="text-caption text-muted-foreground">Alasan: {r.reason}</span>
+                </p>
+                {canRefund && r.requestedById !== user.id ? (
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    <form action={approveRefundAction} className="flex flex-col gap-2">
+                      <input type="hidden" name="itemId" value={item.id} />
+                      <input type="hidden" name="refundId" value={r.id} />
+                      <ReauthFields id={`approve-${r.id}`} />
+                      <Button type="submit" size="sm" className="w-fit">
+                        Setujui & kirim ke saldo
+                      </Button>
+                    </form>
+                    <form action={rejectRefundAction} className="flex flex-col gap-2">
+                      <input type="hidden" name="itemId" value={item.id} />
+                      <input type="hidden" name="refundId" value={r.id} />
+                      <Input
+                        name="note"
+                        placeholder="Alasan penolakan"
+                        required
+                        minLength={5}
+                        maxLength={300}
+                      />
+                      <Button type="submit" size="sm" variant="outline" className="w-fit">
+                        Tolak
+                      </Button>
+                    </form>
+                  </div>
+                ) : (
+                  <p className="text-caption text-muted-foreground">
+                    Menunggu persetujuan FINANCE/ADMIN (bukan pengaju).
+                  </p>
+                )}
+              </div>
+            ))}
+
+            {canRequestRefund &&
+            !canRefund &&
+            item.status !== "UNKNOWN" &&
+            item.status !== "PROCESSING" &&
+            refunded + pendingTotal < value ? (
+              <details className="rounded-md border border-border p-3">
+                <summary className="cursor-pointer text-label">
+                  Ajukan refund (maks. {formatRupiah(value - refunded - pendingTotal)})
+                </summary>
+                <form action={requestRefundAction} className="mt-3 flex flex-col gap-2">
+                  <input type="hidden" name="itemId" value={item.id} />
+                  <input type="hidden" name="requestKey" value={randomUUID()} />
+                  <Input name="amount" inputMode="numeric" placeholder="Nominal" required className="w-44" />
+                  <Input
+                    name="reason"
+                    placeholder="Alasan (mis. tiket #…, produk tidak bisa login)"
+                    required
+                    minLength={5}
+                    maxLength={300}
+                  />
+                  <Button type="submit" size="sm" className="w-fit">
+                    Ajukan ke FINANCE
+                  </Button>
+                </form>
+              </details>
             ) : null}
 
             {canRefund && item.status !== "UNKNOWN" && item.status !== "PROCESSING" && refunded < value ? (

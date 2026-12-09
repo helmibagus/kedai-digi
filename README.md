@@ -181,6 +181,20 @@ diganti/ditambah gateway lain tanpa mengubah alur deposit.
   `docs/qa/kepatuhan.md` (§20), `docs/qa/keamanan.md` (pentest), `docs/ops/restore-drill.md`.
 - **Cookie consent**: GA4 hanya dimuat setelah pengunjung menekan "Izinkan" (PRD §20).
 
+## Soft launch & hypercare (Phase 9)
+
+- **Pendaftaran dengan kode undangan** dan kuota pelanggan (Admin → Pengaturan → Soft launch). Kode hanya
+  disimpan sebagai HMAC; kuota baru dicek setelah kode valid. Tanpa pengaturan, pendaftaran tetap terbuka.
+- **Admin → Hypercare**: cek harian (rekonsiliasi, job gagal, pesanan UNKNOWN, deposit review, tiket, error
+  supplier/gateway), aktivitas 24 jam, dan syarat otomatis peluncuran publik setelah 14 hari.
+- **Pengajuan refund maker-checker**: SUPPORT mengajukan dari detail pesanan, FINANCE/ADMIN/SUPER_ADMIN (bukan
+  pengaju) menyetujui dengan re-auth atau menolak. Saldo baru bergerak saat disetujui; total pengajuan terbuka +
+  refund selesai tidak bisa melebihi nilai item. Antrean di Ringkasan, Hypercare, dan filter _Refund diajukan_.
+- **Header toko** menampilkan saldo + _Akun_ untuk pelanggan, _Admin_ untuk staf, dan _Masuk/Daftar_ untuk tamu.
+- **CI** hanya memakai action milik GitHub (pnpm lewat Corepack).
+- **Dokumen**: `docs/ops/hypercare.md` (persiapan, rutinitas harian, evaluasi hari ke-14) dan
+  `docs/ops/runbook-insiden.md` (gateway mati, supplier mati, selisih saldo, kebocoran data, DNS, post-mortem).
+
 ## Database & migrasi
 
 Migrasi ada di `prisma/migrations` dan sudah diterapkan ke Supabase project `kedai-digi`.
