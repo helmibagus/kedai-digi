@@ -117,15 +117,23 @@ export function PrivacyDoc({ b }: { b: Business }) {
 
       <h2>Hak kamu</h2>
       <ul>
-        <li>Mengakses dan meminta salinan data pribadimu.</li>
+        <li>
+          Mengakses dan mengunduh salinan data pribadimu sendiri di{" "}
+          <Link href="/dashboard/security">Akun → Keamanan akun</Link>.
+        </li>
         <li>Memperbaiki data yang tidak akurat.</li>
         <li>Menarik persetujuan cookie analitik.</li>
         <li>
-          Meminta penghapusan akun. Permintaan diproses setelah pesanan aktif selesai; saldo yang tersisa
-          tidak dapat dicairkan (lihat <Link href="/syarat-ketentuan">Syarat &amp; Ketentuan</Link>).
+          Menghapus akun sendiri di halaman yang sama, setelah tidak ada pesanan, deposit, atau pengajuan
+          refund yang masih berjalan. Identitasmu dihapus, data akun pesanan ikut dihapus, dan saldo yang
+          tersisa hangus karena tidak dapat dicairkan (lihat{" "}
+          <Link href="/syarat-ketentuan">Syarat &amp; Ketentuan</Link>).
         </li>
       </ul>
-      <p>Ajukan permintaan lewat kontak di bawah. Kami dapat meminta verifikasi bahwa akun itu milikmu.</p>
+      <p>
+        Permintaan lain, seperti koreksi data, ajukan lewat kontak di bawah. Kami dapat meminta verifikasi
+        bahwa akun itu milikmu.
+      </p>
 
       <h2>Bila terjadi kebocoran data</h2>
       <p>
