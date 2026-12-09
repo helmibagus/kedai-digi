@@ -263,3 +263,57 @@ export async function addCustomerNote(input: { userId: string; body: string; act
     return tx.customerNote.create({ data: { userId: input.userId, authorId: input.actorId, body } });
   });
 }
+
+/** Ambang sinyal risiko (PRD 19: deteksi pola klaim refund berulang). */
+export const RISK_MANUAL_REFUNDS_90D = 3;
+
+/**
+ * Sinyal risiko pelanggan untuk admin (PRD 19): akun lain yang memakai IP yang sama dalam 90
+ * hari, refund manual berulang, dan deposit yang pernah masuk antrean review. Ini petunjuk
+ * untuk diperiksa manusia, bukan pemblokiran otomatis (IP bisa dipakai bersama, mis. kantor).
+ */
+export async function getRiskSignals(userId: string) {
+  const since = new Date(Date.now() - 90 * 86_400_000);
+  const sessions = await db.session.findMany({
+    where: { userId, ip: { not: null }, createdAt: { gte: since } },
+    select: { ip: true },
+    distinct: ["ip"],
+    take: 50,
+  });
+  const ips = sessions.map((s) => s.ip!).filter(Boolean);
+  const [shared, manualRefunds, autoRefunds, reviewedDeposits] = await Promise.all([
+    ips.length
+      ? db.session.findMany({
+          where: { ip: { in: ips }, userId: { not: userId }, createdAt: { gte: since } },
+          select: { ip: true, user: { select: { id: true, email: true, status: true, role: true } } },
+          distinct: ["userId"],
+          take: 20,
+        })
+      : Promise.resolve([]),
+    db.refund.count({
+      where: {
+        type: "MANUAL",
+        status: { in: ["COMPLETED", "PENDING_APPROVAL"] },
+        createdAt: { gte: since },
+        orderItem: { order: { userId } },
+      },
+    }),
+    db.refund.count({
+      where: {
+        type: "AUTO",
+        status: "COMPLETED",
+        createdAt: { gte: since },
+        orderItem: { order: { userId } },
+      },
+    }),
+    db.deposit.count({ where: { userId, OR: [{ reviewFlag: true }, { reviewNote: { not: null } }] } }),
+  ]);
+  const sharedAccounts = shared
+    .filter((s) => s.user.role === "CUSTOMER")
+    .map((s) => ({ id: s.user.id, email: s.user.email, status: s.user.status, ip: s.ip! }));
+  const flags: string[] = [];
+  if (sharedAccounts.length) flags.push(`${sharedAccounts.length} akun lain memakai IP yang sama (90 hari)`);
+  if (manualRefunds >= RISK_MANUAL_REFUNDS_90D) flags.push(`${manualRefunds} refund manual dalam 90 hari`);
+  if (reviewedDeposits >= 2) flags.push(`${reviewedDeposits} deposit pernah masuk antrean review`);
+  return { flags, sharedAccounts, manualRefunds, autoRefunds, reviewedDeposits };
+}
