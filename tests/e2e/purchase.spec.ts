@@ -86,7 +86,7 @@ test("checkout langsung dengan QRIS tanpa isi saldo dulu", async ({ page }) => {
   const toPay = await page.getByTestId("amount-to-pay").innerText();
   expect(toPay.replace(/\s/g, "")).toMatch(/^Rp20\.0(0[1-9]|1\d|20)$/);
   await page.click("button:has-text('Simulasikan pembayaran')");
-  await expect(page.getByText("Selesai").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Selesai").first()).toBeVisible({ timeout: 45_000 });
   // Hanya kode unik yang tersisa sebagai saldo.
   const left = await walletBalance(page);
   expect(left).toBeGreaterThan(0);

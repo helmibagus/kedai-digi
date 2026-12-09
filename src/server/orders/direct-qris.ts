@@ -228,9 +228,10 @@ export async function settleDirectOrder(paymentId: string): Promise<SettleResult
   }
 
   if (supplierOrderId) {
-    // Kirim ke supplier tanpa menunggu hasil (webhook harus cepat dibalas). Cron & halaman
-    // pesanan melanjutkan pengecekan status.
-    await processNewOrder(supplierOrderId, { waitMs: 0 }).catch((error) =>
+    // Kirim ke supplier lalu tunggu sebentar (maks. 5 detik, masih jauh di bawah batas waktu
+    // webhook gateway) agar produk otomatis langsung selesai begitu pembayaran masuk. Sisanya
+    // diteruskan halaman pesanan & cron.
+    await processNewOrder(supplierOrderId, { waitMs: 5_000 }).catch((error) =>
       log.error({ err: error, supplierOrderId }, "kirim ke supplier setelah QRIS gagal; cron akan mencoba lagi"),
     );
   }
