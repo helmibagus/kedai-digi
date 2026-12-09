@@ -168,14 +168,28 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
 export function ProductGrid({
   products,
   priorityCount = 0,
+  layout = "grid",
 }: {
   products: ProductCardData[];
   priorityCount?: number;
+  /** "rail": di layar kecil jadi rel geser horizontal (snap), di sm+ tetap grid. */
+  layout?: "grid" | "rail";
 }) {
+  const rail = layout === "rail";
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+    <ul
+      className={
+        rail
+          ? "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-3 [scrollbar-width:thin] sm:mx-0 sm:grid sm:snap-none sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4"
+          : "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
+      }
+    >
       {products.map((p, i) => (
-        <li key={p.id} className="kd-rise flex" style={{ "--i": Math.min(i, 8) } as CSSProperties}>
+        <li
+          key={p.id}
+          className={rail ? "kd-rise flex w-[72%] shrink-0 snap-start sm:w-auto" : "kd-rise flex"}
+          style={{ "--i": Math.min(i, 8) } as CSSProperties}
+        >
           <div className="flex w-full [&>a]:w-full">
             <ProductCard product={p} priority={i < priorityCount} />
           </div>

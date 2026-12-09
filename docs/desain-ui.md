@@ -42,3 +42,14 @@ antrean, menu lipat di ponsel. Menu yang tidak boleh dibuka role disembunyikan (
 - [ ] Tidak ada geser horizontal di 375 px; cek juga 768, 1024, 1440 px
 - [ ] Keadaan kosong memberi arahan + tombol aksi; loading memakai skeleton
 - [ ] Komponen client yang membaca URL (`usePathname`) berada di dalam `<Suspense>`
+
+## Beranda & dashboard pembeli (iterasi 2)
+
+- **Beranda**: statistik katalog nyata di hero (`HeroStats`, dalam Suspense); langkah belanja ringkas 3 kolom di
+  mobile, kartu lengkap di sm+; rak produk bertab (`ShelfTabs`: Paling laris, Baru masuk, 3 kategori teratas)
+  dengan pola ARIA tabs + navigasi panah; di mobile rak menjadi rel geser horizontal (`ProductGrid layout="rail"`);
+  FAQ beranimasi halus (`.kd-accordion`, `::details-content`, mati saat reduced-motion).
+- **Dashboard pembeli** (`getCustomerHome`): banner QRIS yang belum dibayar, tombol isi cepat Rp20.000/50.000/100.000
+  (`/dashboard/deposit?nominal=`), checklist "Mulai di Kedai Digi" dengan progress (hilang setelah lengkap, diganti
+  ringkasan belanja), pesanan yang sedang diproses disorot, pesanan terbaru, aktivitas saldo, dan rekomendasi
+  produk berdasarkan kategori yang pernah dibeli.

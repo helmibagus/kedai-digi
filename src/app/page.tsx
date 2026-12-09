@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, QrCode, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, BadgeCheck, ChevronDown, QrCode, ShieldCheck, Zap } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense, type CSSProperties } from "react";
@@ -8,6 +8,7 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ProductLogo } from "@/components/catalog/product-logo";
+import { ShelfTabs } from "@/components/catalog/shelf-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -30,18 +31,21 @@ const LANGKAH = [
   {
     n: 1,
     title: "Isi saldo lewat QRIS",
+    short: "Isi saldo via QRIS",
     body: "Scan dari aplikasi bank atau e-wallet. Saldo masuk otomatis.",
     meta: "mulai Rp10.000",
   },
   {
     n: 2,
     title: "Pilih produk, bayar pakai saldo",
+    short: "Pilih & bayar",
     body: "Harga final, pesanan langsung diteruskan ke penyedia.",
     meta: "satu klik",
   },
   {
     n: 3,
     title: "Data akun muncul di pesananmu",
+    short: "Data langsung muncul",
     body: "Tersimpan terenkripsi, buka kapan saja dari akunmu.",
     meta: "biasanya hitungan detik",
   },
@@ -88,11 +92,32 @@ export default function HomePage() {
                   <Link href="/register">Daftar gratis</Link>
                 </Button>
               </div>
+              <Suspense fallback={<div className="h-12" aria-hidden="true" />}>
+                <HeroStats />
+              </Suspense>
             </div>
 
             <ol
+              aria-label="Cara belanja (ringkas)"
+              className="grid grid-cols-3 gap-2 sm:hidden"
+            >
+              {LANGKAH.map((l, i) => (
+                <li
+                  key={l.n}
+                  className="kd-rise flex flex-col gap-1.5 rounded-lg bg-hijau-tua/70 p-3"
+                  style={{ "--i": i + 2 } as CSSProperties}
+                >
+                  <span className="grid size-7 place-items-center rounded-full bg-kunyit text-caption font-bold text-tinta">
+                    {l.n}
+                  </span>
+                  <span className="text-caption font-semibold leading-snug">{l.short}</span>
+                </li>
+              ))}
+            </ol>
+
+            <ol
               aria-label="Cara belanja di Kedai Digi"
-              className="relative flex flex-col gap-3 rounded-xl bg-card p-4 text-foreground shadow-angkat sm:p-5"
+              className="relative hidden flex-col gap-3 sm:flex rounded-xl bg-card p-4 text-foreground shadow-angkat sm:p-5"
             >
               <span
                 aria-hidden="true"
@@ -187,16 +212,18 @@ export default function HomePage() {
             </h2>
             <div className="mt-6 flex flex-col gap-3">
               {FAQ.map(({ q, a }) => (
-                <details key={q} className="group rounded-lg border border-border bg-card p-4">
-                  <summary className="cursor-pointer list-none text-label marker:hidden">
-                    <span className="flex items-center justify-between gap-4">
-                      {q}
-                      <span aria-hidden="true" className="text-muted-foreground group-open:rotate-45">
-                        +
-                      </span>
-                    </span>
+                <details
+                  key={q}
+                  className="kd-accordion group rounded-lg border border-border bg-card transition-colors open:border-primary/40 open:shadow-kartu"
+                >
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-lg p-4 text-label marker:hidden hover:text-primary [&::-webkit-details-marker]:hidden">
+                    {q}
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 group-open:text-primary"
+                    />
                   </summary>
-                  <p className="mt-2 text-body text-muted-foreground">{a}</p>
+                  <p className="px-4 pb-4 text-body text-muted-foreground">{a}</p>
                 </details>
               ))}
             </div>
@@ -228,7 +255,7 @@ const FAQ = [
 
 async function HomeCatalog() {
   await connection();
-  const { popular, newest, categories } = await getHomeSections();
+  const { popular, newest, categories, byCategory } = await getHomeSections();
   if (!popular.length && !newest.length) return null;
   return (
     <>
@@ -265,38 +292,27 @@ async function HomeCatalog() {
           </ul>
         </section>
       ) : null}
-      <HomeShelf id="populer" title="Paling laris" href="/produk" items={popular} />
-      <HomeShelf id="terbaru" title="Baru masuk" href="/produk?urut=terbaru" items={newest} />
+      <section aria-labelledby="rak" className="mx-auto max-w-6xl px-4 pt-12">
+        <ShelfTabs
+          title="Pilihan untukmu"
+          titleId="rak"
+          tabs={[
+            ...(popular.length
+              ? [{ key: "laris", label: "Paling laris", href: "/produk", content: <ProductGrid products={popular} layout="rail" /> }]
+              : []),
+            ...(newest.length
+              ? [{ key: "baru", label: "Baru masuk", href: "/produk?urut=terbaru", content: <ProductGrid products={newest} layout="rail" /> }]
+              : []),
+            ...byCategory.map((c) => ({
+              key: `k-${c.slug}`,
+              label: presentCategory(c.name),
+              href: `/kategori/${c.slug}`,
+              content: <ProductGrid products={c.products} layout="rail" />,
+            })),
+          ]}
+        />
+      </section>
     </>
-  );
-}
-
-function HomeShelf({
-  id,
-  title,
-  href,
-  items,
-}: {
-  id: string;
-  title: string;
-  href: string;
-  items: Awaited<ReturnType<typeof getHomeSections>>["popular"];
-}) {
-  if (!items.length) return null;
-  return (
-    <section aria-labelledby={id} className="mx-auto max-w-6xl px-4 pt-12">
-      <div className="flex items-end justify-between gap-4">
-        <h2 id={id} className="text-h2">
-          {title}
-        </h2>
-        <Link href={href} className="inline-flex items-center gap-1 text-label text-primary hover:underline">
-          Lihat semua <ArrowRight aria-hidden="true" className="size-4" />
-        </Link>
-      </div>
-      <div className="mt-6">
-        <ProductGrid products={items} />
-      </div>
-    </section>
   );
 }
 
@@ -306,5 +322,29 @@ function HomeCatalogSkeleton() {
       <div className="mb-6 h-8 w-48 animate-pulse rounded-md bg-garis" />
       <ProductGridSkeleton count={4} />
     </div>
+  );
+}
+
+async function HeroStats() {
+  await connection();
+  const { stats } = await getHomeSections();
+  if (!stats.products) return null;
+  const items = [
+    { value: stats.products.toLocaleString("id-ID"), label: "produk aktif" },
+    { value: String(stats.categories), label: "kategori" },
+    { value: "24 jam", label: "pesan kapan saja" },
+  ];
+  return (
+    <dl className="grid max-w-md grid-cols-3 gap-3 border-t border-putih/15 pt-4">
+      {items.map((it) => (
+        <div key={it.label} className="flex flex-col">
+          <dt className="sr-only">{it.label}</dt>
+          <dd className="text-h3 tabular-nums text-kunyit">{it.value}</dd>
+          <dd aria-hidden="true" className="text-caption text-putih/80">
+            {it.label}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

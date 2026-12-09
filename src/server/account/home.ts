@@ -1,0 +1,81 @@
+import "server-only";
+import type { OrderStatus } from "@/generated/prisma/client";
+import { listRecommendedProducts } from "@/server/catalog/queries";
+import { db } from "@/server/db";
+
+const ACTIVE: OrderStatus[] = ["PENDING", "PENDING_PAYMENT", "PROCESSING", "UNKNOWN"];
+
+/** Data beranda akun pelanggan (dashboard): saldo, langkah awal, pesanan, aktivitas, rekomendasi. */
+export async function getCustomerHome(userId: string) {
+  const now = new Date();
+  const [wallet, paidDeposits, openDeposit, orderCount, spent, activeOrders, recentOrders, recentTx, bought] =
+    await Promise.all([
+      db.wallet.findUnique({ where: { userId }, select: { id: true, balance: true, status: true } }),
+      db.deposit.count({ where: { userId, status: "PAID" } }),
+      db.deposit.findFirst({
+        where: { userId, status: "WAITING_PAYMENT", payment: { expiresAt: { gt: now } } },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, amount: true, payment: { select: { amount: true, expiresAt: true } } },
+      }),
+      db.order.count({ where: { userId } }),
+      db.order.aggregate({
+        where: { userId, status: { in: ["COMPLETED", "PARTIAL"] } },
+        _sum: { totalAmount: true },
+        _count: true,
+      }),
+      db.order.findMany({
+        where: { userId, status: { in: ACTIVE } },
+        orderBy: { createdAt: "desc" },
+        take: 3,
+        select: { orderNumber: true, status: true, createdAt: true, items: { select: { productName: true }, take: 1 } },
+      }),
+      db.order.findMany({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: {
+          orderNumber: true,
+          status: true,
+          totalAmount: true,
+          createdAt: true,
+          items: {
+            take: 1,
+            select: {
+              productName: true,
+              quantity: true,
+              product: { select: { category: { select: { name: true } } } },
+            },
+          },
+        },
+      }),
+      db.walletTransaction.findMany({
+        where: { wallet: { userId } },
+        orderBy: { createdAt: "desc" },
+        take: 4,
+        select: { id: true, type: true, direction: true, amount: true, createdAt: true },
+      }),
+      db.orderItem.findMany({
+        where: { order: { userId } },
+        select: { productId: true, product: { select: { categoryId: true } } },
+        distinct: ["productId"],
+        take: 50,
+      }),
+    ]);
+  const recommendations = await listRecommendedProducts({
+    categoryIds: [...new Set(bought.map((b) => b.product.categoryId).filter((c): c is string => Boolean(c)))],
+    excludeIds: bought.map((b) => b.productId),
+  });
+  return {
+    balance: wallet?.balance ?? 0n,
+    walletFrozen: wallet?.status === "FROZEN",
+    openDeposit: openDeposit?.payment
+      ? { id: openDeposit.id, amount: openDeposit.payment.amount, expiresAt: openDeposit.payment.expiresAt }
+      : null,
+    milestones: { firstDeposit: paidDeposits > 0, firstOrder: orderCount > 0 },
+    stats: { orders: orderCount, completed: spent._count, spent: spent._sum.totalAmount ?? 0n },
+    activeOrders,
+    recentOrders,
+    recentTx,
+    recommendations,
+  };
+}
