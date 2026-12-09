@@ -1,14 +1,20 @@
-import type { Metadata } from "next";
-import { ComingSoonPage } from "@/components/coming-soon-page";
+import { PrivacyDoc } from "@/components/legal/docs/privacy";
+import { LegalPage, legalMetadata } from "@/components/legal/legal-page";
 
-// Placeholder sampai konten final tersedia; tidak diindeks agar tidak tampil kosong di mesin pencari.
-export const metadata: Metadata = { title: "Kebijakan privasi", robots: { index: false, follow: true } };
+export function generateMetadata() {
+  return legalMetadata(
+    "Kebijakan privasi",
+    "Data pribadi yang kami kumpulkan, cara kami menjaganya, dan hak kamu.",
+  );
+}
 
 export default function Page() {
   return (
-    <ComingSoonPage
-      title="Kebijakan privasi"
-      description="Kebijakan Privasi sedang ditinjau dan akan dipublikasikan sebelum peluncuran."
-    />
+    <LegalPage
+      title="Kebijakan Privasi"
+      intro="Data pribadi yang kami kumpulkan, cara kami menjaganya, dan hak kamu."
+    >
+      {(b) => <PrivacyDoc b={b} />}
+    </LegalPage>
   );
 }

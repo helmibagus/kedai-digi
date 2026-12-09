@@ -9,6 +9,7 @@ import { runJob } from "@/server/jobs";
 import { checkAlertConditions, sendAdminAlert } from "@/server/ops/alerts";
 import { getLogger } from "@/server/observability/logger";
 import { syncOpenOrders } from "@/server/orders/fulfillment";
+import { purgeExpiredDeliveries } from "@/server/orders/retention";
 import { expireStaleDeposits } from "@/server/payment/deposits";
 import { getSupplierAdapter } from "@/server/supplier/registry";
 import { reconcileWallets } from "@/server/wallet/reconcile";
@@ -65,13 +66,16 @@ export async function GET(request: Request) {
   );
   // Jaring pengaman pesanan: kirim yang tertunda, tandai yang macet, cek status supplier.
   const orders = await runJob("orders-sync", () => syncOpenOrders({ timeBudgetMs: 15_000 }), { requestId });
+  // Hapus data akun pesanan yang melewati masa simpan (Kebijakan Privasi).
+  const retention = await runJob("delivery-purge", () => purgeExpiredDeliveries(), { requestId });
   const alerts = await runJob("alerts", async () => ({ ...(await checkAlertConditions()), itemCount: 0 }), {
     requestId,
   });
   // Perbarui kurs dulu (bila mode otomatis), agar harga dihitung dengan kurs hari ini.
   const fx = await refreshUsdRate();
   const adapter = getSupplierAdapter({ requestId });
-  if (!adapter) return json({ data: { skipped: "supplier belum dikonfigurasi", payments, orders, alerts } });
+  if (!adapter)
+    return json({ data: { skipped: "supplier belum dikonfigurasi", payments, orders, retention, alerts } });
   if (adapter.currency !== "IDR" && !(await latestFxRate(adapter.currency))) {
     log.warn({ currency: adapter.currency }, "kurs belum diisi, sinkronisasi dilewati");
     return json({ data: { skipped: `kurs ${adapter.currency}→IDR belum diisi` } });
@@ -80,7 +84,7 @@ export async function GET(request: Request) {
   try {
     const summary = await syncCatalog(adapter, { timeBudgetMs: 35_000, requestId });
     revalidateCatalog({ immediate: false });
-    return json({ data: { ...summary, fx: fx.message, reconcile, payments, orders, alerts } });
+    return json({ data: { ...summary, fx: fx.message, reconcile, payments, orders, retention, alerts } });
   } catch (error) {
     if (error instanceof SyncInProgressError) return json({ data: { skipped: error.message } });
     log.error({ err: error }, "sinkronisasi terjadwal gagal");

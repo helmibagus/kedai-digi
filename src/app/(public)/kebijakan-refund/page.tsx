@@ -1,17 +1,14 @@
-import type { Metadata } from "next";
-import { ComingSoonPage } from "@/components/coming-soon-page";
-import { NoWarrantyNotice } from "@/components/legal/no-warranty-notice";
+import { RefundDoc } from "@/components/legal/docs/refund";
+import { LegalPage, legalMetadata } from "@/components/legal/legal-page";
 
-// Placeholder sampai konten final tersedia; tidak diindeks agar tidak tampil kosong di mesin pencari.
-export const metadata: Metadata = { title: "Kebijakan refund", robots: { index: false, follow: true } };
+export function generateMetadata() {
+  return legalMetadata("Kebijakan refund", "Kapan dana dikembalikan ke saldo dan cara mengajukannya.");
+}
 
 export default function Page() {
   return (
-    <ComingSoonPage
-      title="Kebijakan refund"
-      description="Kebijakan Refund sedang ditinjau dan akan dipublikasikan sebelum peluncuran."
-    >
-      <NoWarrantyNotice />
-    </ComingSoonPage>
+    <LegalPage title="Kebijakan Refund" intro="Kapan dana dikembalikan ke saldo dan cara mengajukannya.">
+      {(b) => <RefundDoc b={b} />}
+    </LegalPage>
   );
 }

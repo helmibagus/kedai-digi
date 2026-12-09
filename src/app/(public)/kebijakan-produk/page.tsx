@@ -1,17 +1,20 @@
-import type { Metadata } from "next";
-import { ComingSoonPage } from "@/components/coming-soon-page";
-import { NoWarrantyNotice } from "@/components/legal/no-warranty-notice";
+import { ProductDoc } from "@/components/legal/docs/product";
+import { LegalPage, legalMetadata } from "@/components/legal/legal-page";
 
-// Placeholder sampai konten final tersedia; tidak diindeks agar tidak tampil kosong di mesin pencari.
-export const metadata: Metadata = { title: "Kebijakan produk", robots: { index: false, follow: true } };
+export function generateMetadata() {
+  return legalMetadata(
+    "Kebijakan produk",
+    "Produk yang kami jual, yang tidak kami jual, dan soal merek pihak ketiga.",
+  );
+}
 
 export default function Page() {
   return (
-    <ComingSoonPage
-      title="Kebijakan produk"
-      description="Kebijakan Produk sedang ditinjau dan akan dipublikasikan sebelum peluncuran."
+    <LegalPage
+      title="Kebijakan Produk"
+      intro="Produk yang kami jual, yang tidak kami jual, dan soal merek pihak ketiga."
     >
-      <NoWarrantyNotice />
-    </ComingSoonPage>
+      {() => <ProductDoc />}
+    </LegalPage>
   );
 }

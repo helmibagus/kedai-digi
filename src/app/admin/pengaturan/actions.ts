@@ -1,6 +1,8 @@
 "use server";
 
 import { saveSiteSettings } from "@/server/ops/site-settings";
+import { BUSINESS_KEY, BUSINESS_TAG, getBusinessUncached } from "@/server/legal/business";
+import { businessFormSchema } from "@/server/legal/business-rules";
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -121,4 +123,33 @@ export async function saveLaunchSettingsAction(formData: FormData) {
   });
   updateTag(LAUNCH_TAG);
   back("launch-disimpan");
+}
+
+/** Identitas usaha untuk halaman legal, kontak, dan footer (PRD 6.9, §20). */
+export async function saveBusinessAction(formData: FormData) {
+  const user = await requirePermissionOrThrow("payments.configure");
+  const field = (k: string) => String(formData.get(k) ?? "");
+  const parsed = businessFormSchema.safeParse({
+    legalName: field("legalName"),
+    nib: field("nib"),
+    address: field("address"),
+    email: field("email"),
+    whatsapp: field("whatsapp"),
+    hours: field("hours"),
+    deliveryRetentionDays: field("deliveryRetentionDays"),
+    effectiveDate: field("effectiveDate"),
+  });
+  if (!parsed.success) {
+    const msg = parsed.error.issues[0]?.message ?? "Isian identitas usaha tidak valid.";
+    redirect(`/admin/pengaturan?pesan=usaha-tidak-valid&detail=${encodeURIComponent(msg)}`);
+  }
+  const before = await getBusinessUncached();
+  const next = parsed.data!;
+  await saveSiteSettings({
+    actorId: user.id,
+    settings: [{ key: BUSINESS_KEY, value: next }],
+    audit: { action: "ops.business.update", entityId: BUSINESS_KEY, before, after: next },
+  });
+  updateTag(BUSINESS_TAG);
+  back("usaha-disimpan");
 }

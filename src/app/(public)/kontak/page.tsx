@@ -1,14 +1,14 @@
-import type { Metadata } from "next";
-import { ComingSoonPage } from "@/components/coming-soon-page";
+import { ContactDoc } from "@/components/legal/docs/contact";
+import { LegalPage, legalMetadata } from "@/components/legal/legal-page";
 
-// Placeholder sampai konten final tersedia; tidak diindeks agar tidak tampil kosong di mesin pencari.
-export const metadata: Metadata = { title: "Kontak", robots: { index: false, follow: true } };
+export function generateMetadata() {
+  return legalMetadata("Kontak", "Hubungi Kedai Digi untuk pertanyaan, pesanan, atau keluhan.");
+}
 
 export default function Page() {
   return (
-    <ComingSoonPage
-      title="Kontak"
-      description="Identitas usaha dan kontak pengaduan akan ditampilkan di sini."
-    />
+    <LegalPage title="Kontak" intro="Hubungi Kedai Digi untuk pertanyaan, pesanan, atau keluhan.">
+      {(b) => <ContactDoc b={b} />}
+    </LegalPage>
   );
 }

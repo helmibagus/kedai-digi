@@ -12,6 +12,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { db } from "@/server/db";
 import { TWO_FACTOR_REQUIRED_ROLES } from "@/server/auth/permissions";
+import { BUSINESS_FIELD_LABELS, missingBusinessFields, parseBusiness } from "@/server/legal/business-rules";
 
 type Level = "wajib" | "saran";
 const results: Array<{ ok: boolean; level: Level; label: string; detail?: string }> = [];
@@ -56,18 +57,6 @@ check("saran", "ENCRYPTION_KEYS siap rotasi (≥1 versi)", keyVersions >= 1, `${
 
 // ── Repo ─────────────────────────────────────────────────────
 const root = process.cwd();
-const legal = [
-  "syarat-ketentuan",
-  "kebijakan-privasi",
-  "kebijakan-refund",
-  "kebijakan-produk",
-  "tentang-kami",
-  "kontak",
-];
-for (const slug of legal) {
-  const src = readFileSync(join(root, "src/app/(public)", slug, "page.tsx"), "utf8");
-  check("wajib", `Halaman legal /${slug} sudah final`, !src.includes("ComingSoonPage"), "masih placeholder");
-}
 const migrationDirs = readdirSync(join(root, "prisma/migrations")).filter((d) => /^\d/.test(d));
 const registry = readFileSync(join(root, "src/server/payment/registry.ts"), "utf8");
 check(
@@ -113,6 +102,15 @@ try {
     "Batas deposit soft launch rendah (maks ≤ Rp1.000.000)",
     Number(pv.maxDeposit ?? 0) <= 1_000_000,
     String(pv.maxDeposit ?? "-"),
+  );
+
+  const business = parseBusiness((await db.siteSetting.findUnique({ where: { key: "business" } }))?.value);
+  const missingBiz = missingBusinessFields(business);
+  check(
+    "wajib",
+    "Identitas usaha lengkap (halaman legal, kontak, footer final)",
+    missingBiz.length === 0,
+    missingBiz.map((k) => BUSINESS_FIELD_LABELS[k]).join(", "),
   );
 
   const approved = await db.product.count({ where: { status: "APPROVED" } });
