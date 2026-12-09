@@ -346,4 +346,126 @@ describe.skipIf(!url)("orders (database)", () => {
       await db.siteSetting.delete({ where: { key: loyalty.LOYALTY_SETTING_KEY } });
     }
   });
+  describe("QRIS langsung", () => {
+    let direct: typeof import("@/server/orders/direct-qris");
+    let deposits: typeof import("@/server/payment/deposits");
+    let mock: typeof import("@/server/payment/mock");
+    let webhook: typeof import("@/server/payment/webhook");
+
+    beforeAll(async () => {
+      direct = await import("@/server/orders/direct-qris");
+      deposits = await import("@/server/payment/deposits");
+      mock = await import("@/server/payment/mock");
+      webhook = await import("@/server/payment/webhook");
+      const value = {
+        qrisEnabled: true,
+        minDeposit: "10000",
+        maxDeposit: "1000000",
+        dailyMaxPerUser: "5000000",
+        maxOpenPerUser: 5,
+        feePerTransaction: "0",
+        expirationMinutes: 30,
+      };
+      await db.siteSetting.upsert({ where: { key: "payment" }, create: { key: "payment", value }, update: { value } });
+    });
+
+    const start = (userId: string, quantity = 2, key = randomUUID()) =>
+      direct.createDirectQrisOrder({
+        userId,
+        customerName: "Uji",
+        slug,
+        quantity,
+        expectedUnitPrice: 10_000n,
+        idempotencyKey: key,
+      });
+    const pay = (p: { providerReference: string | null; reference: string; amount: bigint }, deliveryId: string) => {
+      const { rawBody, headers } = mock.buildSignedWebhook(
+        {
+          event: "payment.paid",
+          transaction_id: p.providerReference!,
+          external_order_id: p.reference,
+          total_amount: Number(p.amount),
+          paid_at: new Date().toISOString(),
+        },
+        { deliveryId },
+      );
+      return webhook.handlePaymentWebhook("mock", rawBody, headers);
+    };
+    const withPayment = (orderNumber: string) =>
+      db.order.findUniqueOrThrow({
+        where: { orderNumber },
+        include: { items: true, invoice: true, payment: { include: { deposit: true } } },
+      });
+
+    it("creates an unpaid order with a QRIS bill, then pays it once via the webhook", async () => {
+      behaviour.place = "ok";
+      behaviour.stock = 100;
+      behaviour.status = (qty) => ({
+        state: "completed",
+        rawStatus: "Completed",
+        remains: 0,
+        accounts: Array.from({ length: qty }, (_, i) => `qris${i}@mail.test:Rahasia-${i}`),
+        files: [],
+      });
+      const u = await customer(0n);
+      const key = randomUUID();
+      const r = await start(u.id, 2, key);
+      if (!r.ok) throw new Error(r.code);
+      expect(await start(u.id, 2, key)).toEqual({ ok: true, orderNumber: r.orderNumber, reused: true });
+
+      let o = await withPayment(r.orderNumber);
+      expect(o).toMatchObject({ status: "PENDING_PAYMENT", paymentMethod: "DIRECT_QRIS", totalAmount: 20_000n, invoice: null });
+      expect(o.items[0]!.status).toBe("PENDING_PAYMENT");
+      const p = o.payment!;
+      expect(p.status).toBe("WAITING_PAYMENT");
+      expect(p.amount).toBe(20_000n + p.uniqueCode);
+
+      expect((await pay(p, "q-1")).body.result).toBe("credited");
+      expect((await pay(p, "q-2")).body.result).toBe("already_credited");
+
+      o = await withPayment(r.orderNumber);
+      expect(o.status === "PROCESSING" || o.status === "COMPLETED").toBe(true);
+      expect(o.invoice).toMatchObject({ subtotal: 20_000n, total: 20_000n });
+      // Kode unik tinggal sebagai saldo; pembelian dipotong tepat sekali.
+      expect(await balanceOf(u.id)).toBe(p.uniqueCode);
+      const purchases = await db.walletTransaction.count({
+        where: { type: "PURCHASE", referenceType: "Order", referenceId: o.id },
+      });
+      expect(purchases).toBe(1);
+
+      await fulfillment.syncOrderItem(o.items[0]!.id, { force: true });
+      expect((await order(r.orderNumber)).status).toBe("COMPLETED");
+    });
+
+    it("cancels the order when the bill expires or the buyer cancels", async () => {
+      const u = await customer(0n);
+      const a = await start(u.id);
+      const b = await start(u.id);
+      if (!a.ok || !b.ok) throw new Error("start failed");
+
+      expect(await direct.cancelDirectOrder(b.orderNumber, u.id)).toBe(true);
+      const cancelled = await withPayment(b.orderNumber);
+      expect(cancelled.status).toBe("CANCELLED");
+      expect(cancelled.payment!.deposit!.status).toBe("CANCELLED");
+
+      const pa = (await withPayment(a.orderNumber)).payment!;
+      await deposits.expireStaleDeposits({ userId: u.id, now: new Date(pa.expiresAt!.getTime() + 11 * 60_000) });
+      const expired = await withPayment(a.orderNumber);
+      expect(expired.status).toBe("CANCELLED");
+      expect(expired.items[0]!.status).toBe("CANCELLED");
+
+      // Dibayar setelah dibatalkan → tidak memotong untuk pesanan; masuk antrean review.
+      expect((await pay(expired.payment!, "late-1")).body.result).toBe("needs_review");
+      expect((await withPayment(a.orderNumber)).status).toBe("CANCELLED");
+      expect(await balanceOf(u.id)).toBe(0n);
+    });
+
+    it("only allows QRIS within the deposit limits", () => {
+      const c = { qrisEnabled: true, minDeposit: 10_000n, maxDeposit: 1_000_000n };
+      expect(direct.qrisAllowedFor(9_999n, c)).toBe(false);
+      expect(direct.qrisAllowedFor(10_000n, c)).toBe(true);
+      expect(direct.qrisAllowedFor(1_000_001n, c)).toBe(false);
+      expect(direct.qrisAllowedFor(50_000n, { ...c, qrisEnabled: false })).toBe(false);
+    });
+  });
 });

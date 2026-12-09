@@ -1,4 +1,4 @@
-import { ShieldAlert, Wallet } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { TrackEvent } from "@/components/analytics/track-event";
 import { getWalletBalance } from "@/server/wallet/queries";
 import type { Metadata } from "next";
@@ -19,6 +19,9 @@ import { getMaintenance } from "@/server/ops/settings";
 import { getCheckoutQuote, priceForUser } from "@/server/orders/checkout";
 import { formatPercentBps } from "@/shared/loyalty";
 import { getPaymentConfig } from "@/server/wallet/config";
+import { PaymentChoice } from "@/components/orders/payment-choice";
+import { qrisAllowedFor } from "@/server/orders/direct-qris";
+import { getPaymentAdapter } from "@/server/payment/registry";
 import { confirmCheckoutAction } from "./actions";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false, follow: false } };
@@ -35,6 +38,8 @@ const ERRORS: Record<string, string> = {
   maintenance: "Pembelian sedang ditutup sementara untuk pemeliharaan. Coba lagi sebentar lagi.",
   setuju: "Centang pernyataan tanpa garansi untuk melanjutkan.",
   "tidak-valid": "Data checkout tidak valid. Muat ulang halaman lalu coba lagi.",
+  qris_amount: "Total pesanan di luar batas pembayaran QRIS. Pakai saldo atau ubah jumlah.",
+  qris_failed: "Kode QRIS gagal dibuat. Coba lagi sebentar lagi atau bayar dengan saldo.",
   "terlalu-sering": "Terlalu banyak pembelian dalam satu jam. Coba lagi nanti atau hubungi CS.",
 };
 
@@ -90,6 +95,7 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[slug]">)
   const balance = wallet?.balance ?? 0n;
   const short = total > balance ? total - balance : 0n;
   const topUp = short > 0n ? (short > payment.minDeposit ? roundUp(short, 1_000n) : payment.minDeposit) : 0n;
+  const qrisOk = Boolean(getPaymentAdapter()) && qrisAllowedFor(total, payment);
   const galat = one(sp.galat);
   const { title } = presentName(quote.name);
 
@@ -167,52 +173,46 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[slug]">)
           <dd className="text-right text-label tabular-nums" data-testid="checkout-total">
             {formatRupiah(total)}
           </dd>
-          <dt className="flex items-center gap-1.5 text-muted-foreground">
-            <Wallet aria-hidden="true" className="size-4" /> Saldo kamu
-          </dt>
-          <dd className="text-right tabular-nums">{formatRupiah(balance)}</dd>
-          {short === 0n ? (
-            <>
-              <dt className="text-muted-foreground">Sisa saldo setelah bayar</dt>
-              <dd className="text-right tabular-nums">{formatRupiah(balance - total)}</dd>
-            </>
-          ) : null}
         </dl>
       </section>
 
       {maintenance.enabled ? (
         <Alert variant="warning">{maintenance.message}</Alert>
-      ) : short > 0n ? (
-        <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
-          <p className="text-body">
-            Saldo kurang <strong className="tabular-nums">{formatRupiah(short)}</strong>. Isi saldo lewat
-            QRIS, lalu kembali ke halaman ini.
-          </p>
-          <Button asChild className="w-fit">
-            <Link href={`/dashboard/deposit?nominal=${topUp}`}>Isi saldo {formatRupiah(topUp)}</Link>
-          </Button>
-        </section>
       ) : (
-        <form
-          action={confirmCheckoutAction}
-          className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
-        >
-          <input type="hidden" name="slug" value={quote.slug} />
-          <input type="hidden" name="quantity" value={quantity} />
-          <input type="hidden" name="unitPrice" value={quote.unitPrice.toString()} />
-          <input type="hidden" name="paidUnitPrice" value={price.unitPrice.toString()} />
-          <input type="hidden" name="idempotencyKey" value={randomUUID()} />
-          <label className="flex items-start gap-3 text-body">
-            <input type="checkbox" name="ack" required className="mt-1 size-4 shrink-0" />
-            <span>
-              <ShieldAlert aria-hidden="true" className="mr-1 inline size-4 text-warning" />
-              Saya paham produk ini dijual <strong>tanpa garansi</strong> dan akan memeriksa data segera
-              setelah diterima. Pesanan yang gagal diproses dikembalikan ke saldo.
-            </span>
-          </label>
-          <Button type="submit" size="lg">
-            Bayar {formatRupiah(total)} dengan saldo
-          </Button>
+        <form action={confirmCheckoutAction} className="flex flex-col gap-4">
+          <PaymentChoice
+            total={formatRupiah(total)}
+            defaultMethod={short === 0n || !qrisOk ? "saldo" : "qris"}
+            saldo={{
+              ok: short === 0n,
+              balance: formatRupiah(balance),
+              after: short === 0n ? formatRupiah(balance - total) : null,
+              short: short > 0n ? formatRupiah(short) : null,
+              topUpHref: `/dashboard/deposit?nominal=${topUp}`,
+            }}
+            qris={{
+              ok: qrisOk,
+              note: !payment.qrisEnabled
+                ? "QRIS sedang tidak tersedia."
+                : total < payment.minDeposit
+                  ? `Minimal ${formatRupiah(payment.minDeposit)} untuk bayar langsung dengan QRIS. Pakai saldo atau tambah jumlah.`
+                  : `Maksimal ${formatRupiah(payment.maxDeposit)} per pembayaran QRIS.`,
+            }}
+          >
+            <input type="hidden" name="slug" value={quote.slug} />
+            <input type="hidden" name="quantity" value={quantity} />
+            <input type="hidden" name="unitPrice" value={quote.unitPrice.toString()} />
+            <input type="hidden" name="paidUnitPrice" value={price.unitPrice.toString()} />
+            <input type="hidden" name="idempotencyKey" value={randomUUID()} />
+            <label className="flex items-start gap-3 text-body">
+              <input type="checkbox" name="ack" required className="mt-1 size-4 shrink-0" />
+              <span>
+                <ShieldAlert aria-hidden="true" className="mr-1 inline size-4 text-warning" />
+                Saya paham produk ini dijual <strong>tanpa garansi</strong> dan akan memeriksa data segera
+                setelah diterima. Pesanan yang gagal diproses dikembalikan ke saldo.
+              </span>
+            </label>
+          </PaymentChoice>
           <p className="text-caption text-muted-foreground">
             Dengan membayar, kamu menyetujui{" "}
             <Link href="/syarat-ketentuan" className="underline">

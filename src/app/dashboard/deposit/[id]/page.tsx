@@ -1,23 +1,22 @@
-import { CheckCircle2, Clock, Download, QrCode, Smartphone, XCircle } from "lucide-react";
+import { CheckCircle2, XCircle } from "lucide-react";
 import { TrackEvent } from "@/components/analytics/track-event";
 import { getUserDeposit } from "@/server/wallet/queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import QRCode from "qrcode";
 import { Suspense } from "react";
 import { z } from "zod";
 import { PageSkeleton } from "@/components/account/app-shell";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { AutoRefresh, Countdown } from "@/components/wallet/deposit-live";
+import { AutoRefresh } from "@/components/wallet/deposit-live";
+import { QrisPayment } from "@/components/wallet/qris-payment";
 import { requireUser } from "@/server/auth/session";
 import { env } from "@/server/env";
 import { formatDateTimeWib, formatRupiah } from "@/shared/format";
 import { EXPIRY_GRACE_MS, expireStaleDeposits } from "@/server/payment/deposits";
 import { getPaymentAdapter } from "@/server/payment/registry";
 import { cancelDepositAction } from "../actions";
-import { simulatePaymentAction } from "./dev-actions";
 
 export const metadata: Metadata = { title: "Pembayaran deposit", robots: { index: false } };
 
@@ -80,14 +79,18 @@ async function DepositPayment({ params }: Pick<PageProps<"/dashboard/deposit/[id
               params={{ currency: "IDR", value: Number(deposit.amount), payment_type: "QRIS" }}
               once={deposit.id}
             />
-            <WaitingPayment
+            <QrisPayment
               depositId={deposit.id}
               qrString={payment.qrString}
               total={deposit.amount}
               base={base}
               uniqueCode={payment.uniqueCode}
               expiresAt={payment.expiresAt}
+              uniqueNote="Semuanya masuk ke saldo."
+              cancel={{ action: cancelDepositAction, fields: { id: deposit.id }, label: "Batalkan" }}
+              backPath={`/dashboard/deposit/${deposit.id}`}
               isDev={isDev}
+              afterPay="Saldo masuk otomatis, biasanya dalam 1 menit. Halaman ini akan berubah sendiri."
             />
           </>
         ) : (
@@ -157,106 +160,6 @@ async function DepositPayment({ params }: Pick<PageProps<"/dashboard/deposit/[id
         </div>
       )}
     </div>
-  );
-}
-
-async function WaitingPayment(props: {
-  depositId: string;
-  qrString: string;
-  total: bigint;
-  base: bigint;
-  uniqueCode: bigint;
-  expiresAt: Date;
-  isDev: boolean;
-}) {
-  const [svg, png] = await Promise.all([
-    QRCode.toString(props.qrString, { type: "svg", margin: 2, errorCorrectionLevel: "M" }),
-    QRCode.toDataURL(props.qrString, { margin: 4, width: 720, errorCorrectionLevel: "M" }),
-  ]);
-  return (
-    <>
-      <AutoRefresh untilIso={new Date(props.expiresAt.getTime() + EXPIRY_GRACE_MS).toISOString()} />
-      <section className="flex flex-col gap-5 rounded-lg border border-border bg-card p-5 sm:p-6">
-        <div className="flex flex-col items-center gap-1 text-center">
-          <p className="text-caption text-muted-foreground">Bayar tepat</p>
-          <p className="text-display tabular-nums" data-testid="amount-to-pay">
-            {formatRupiah(props.total)}
-          </p>
-          {props.uniqueCode > 0n ? (
-            <p className="text-caption text-muted-foreground">
-              {formatRupiah(props.base)} + kode unik {formatRupiah(props.uniqueCode)} · semuanya masuk ke
-              saldo
-            </p>
-          ) : null}
-        </div>
-
-        <div className="mx-auto w-full max-w-72 rounded-md bg-white p-2">
-          <div
-            role="img"
-            aria-label={`Kode QRIS untuk membayar ${formatRupiah(props.total)}`}
-            className="[&>svg]:h-auto [&>svg]:w-full"
-            // SVG dibuat server dari string QRIS gateway oleh pustaka qrcode, bukan input pengguna.
-            dangerouslySetInnerHTML={{ __html: svg }}
-          />
-        </div>
-
-        <p className="flex items-center justify-center gap-2 text-label">
-          <Clock aria-hidden="true" className="size-4 text-primary" /> Bayar dalam{" "}
-          <Countdown expiresAt={props.expiresAt.toISOString()} />
-        </p>
-        <p className="-mt-3 text-center text-caption text-muted-foreground">
-          Berlaku sampai {formatDateTimeWib(props.expiresAt)}
-        </p>
-
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button asChild variant="outline">
-            <a href={png} download={`qris-kedai-digi-${props.total}.png`}>
-              <Download aria-hidden="true" /> Simpan QR
-            </a>
-          </Button>
-          <form action={cancelDepositAction}>
-            <input type="hidden" name="id" value={props.depositId} />
-            <Button type="submit" variant="ghost">
-              Batalkan
-            </Button>
-          </form>
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
-        <h2 className="flex items-center gap-2 text-h3">
-          <Smartphone aria-hidden="true" className="size-5 text-primary" /> Cara bayar
-        </h2>
-        <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-body">
-          <li>Buka aplikasi bank atau e-wallet (GoPay, OVO, DANA, ShopeePay, m-banking, dll.).</li>
-          <li>
-            Pilih <strong>Scan/Bayar QRIS</strong>, lalu pindai kode di atas. Kalau membuka dari HP ini, pakai{" "}
-            <strong>Simpan QR</strong> lalu unggah gambarnya dari galeri.
-          </li>
-          <li>
-            Pastikan nominal <strong className="tabular-nums">{formatRupiah(props.total)}</strong> tepat
-            sampai digit terakhir, lalu bayar.
-          </li>
-          <li>Saldo masuk otomatis, biasanya dalam 1 menit. Halaman ini akan berubah sendiri.</li>
-        </ol>
-      </section>
-
-      {props.isDev ? (
-        <form
-          action={simulatePaymentAction}
-          className="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border p-3"
-        >
-          <input type="hidden" name="id" value={props.depositId} />
-          <span className="text-caption text-muted-foreground">Mode development (gateway tiruan):</span>
-          <Button type="submit" name="event" value="paid" variant="secondary" size="sm">
-            <QrCode aria-hidden="true" /> Simulasikan pembayaran
-          </Button>
-          <Button type="submit" name="event" value="expired" variant="ghost" size="sm">
-            Simulasikan kedaluwarsa
-          </Button>
-        </form>
-      ) : null}
-    </>
   );
 }
 

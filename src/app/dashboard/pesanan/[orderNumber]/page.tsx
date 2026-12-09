@@ -18,7 +18,11 @@ import { formatDateTimeWib, formatRupiah } from "@/shared/format";
 import { syncOrderItem } from "@/server/orders/fulfillment";
 import { getUserOrder } from "@/server/orders/queries";
 import { ORDER_STATUS_LABEL } from "@/server/orders/rules";
-import { revealDeliveryAction } from "../actions";
+import { QrisPayment } from "@/components/wallet/qris-payment";
+import { env } from "@/server/env";
+import { expireStaleDeposits } from "@/server/payment/deposits";
+import { getPaymentAdapter } from "@/server/payment/registry";
+import { cancelQrisOrderAction, revealDeliveryAction } from "../actions";
 
 export const metadata: Metadata = { title: "Detail pesanan", robots: { index: false } };
 
@@ -34,8 +38,24 @@ async function OrderDetail({ params }: Pick<PageProps<"/dashboard/pesanan/[order
   const user = await requireUser("/dashboard/pesanan");
   const { orderNumber } = await params;
   if (!/^KD-\d{6}-[A-Z2-9]{6}$/.test(orderNumber)) notFound();
-  const order = await getUserOrder(user.id, orderNumber);
+  let order = await getUserOrder(user.id, orderNumber);
   if (!order) notFound();
+  if (order.status === "PENDING_PAYMENT") {
+    // Tagihan QRIS yang lewat waktu → pesanan dibatalkan dulu agar status yang tampil akurat.
+    await expireStaleDeposits({ userId: user.id });
+    order = (await getUserOrder(user.id, orderNumber))!;
+  }
+  const qris = order.paymentMethod === "DIRECT_QRIS";
+  const pay = order.payment;
+  const waitingQris =
+    qris &&
+    order.status === "PENDING_PAYMENT" &&
+    pay?.status === "WAITING_PAYMENT" &&
+    pay.qrString &&
+    pay.expiresAt &&
+    pay.deposit
+      ? { ...pay, qrString: pay.qrString, expiresAt: pay.expiresAt, depositId: pay.deposit.id }
+      : null;
 
   const processing = order.items.filter((i) => i.status === "PROCESSING");
   if (processing.length) {
@@ -83,12 +103,44 @@ async function OrderDetail({ params }: Pick<PageProps<"/dashboard/pesanan/[order
           <OrderStatusBadge status={order.status} className="text-label" />
         </div>
         <p className="text-caption text-muted-foreground">
-          Dibuat {formatDateTimeWib(order.createdAt)} · Dibayar dengan saldo · Total{" "}
-          {formatRupiah(order.totalAmount)}
+          Dibuat {formatDateTimeWib(order.createdAt)}, {qris ? "bayar langsung QRIS" : "dibayar dengan saldo"},
+          total {formatRupiah(order.totalAmount)}
         </p>
       </div>
 
-      {order.status === "PROCESSING" ? (
+      {waitingQris ? (
+        <QrisPayment
+          depositId={waitingQris.depositId}
+          qrString={waitingQris.qrString}
+          total={waitingQris.amount}
+          base={order.totalAmount}
+          uniqueCode={waitingQris.uniqueCode}
+          expiresAt={waitingQris.expiresAt}
+          uniqueNote="Kode unik masuk ke saldo kamu."
+          cancel={{ action: cancelQrisOrderAction, fields: { orderNumber: order.orderNumber }, label: "Batalkan pesanan" }}
+          backPath={`/dashboard/pesanan/${order.orderNumber}`}
+          isDev={env().APP_ENV === "development" && getPaymentAdapter()?.code === "mock"}
+          afterPay="Pesanan diproses otomatis begitu pembayaran masuk, biasanya dalam 1 menit. Halaman ini berubah sendiri."
+        />
+      ) : order.status === "PENDING_PAYMENT" ? (
+        <>
+          <AutoRefresh untilIso={refreshUntil(order.createdAt)} intervalMs={3000} />
+          <Alert variant="info">
+            <Loader2 aria-hidden="true" className="animate-spin" />
+            Menyiapkan kode QRIS atau memeriksa pembayaran. Halaman ini diperbarui otomatis.
+          </Alert>
+        </>
+      ) : qris && order.status === "CANCELLED" ? (
+        <Alert variant="warning">
+          Pesanan dibatalkan karena pembayaran QRIS tidak selesai.
+          {pay?.deposit?.status === "PAID"
+            ? " Pembayaran yang sudah masuk aman sebagai saldo kamu."
+            : " Kalau kamu sudah terlanjur membayar, jangan bayar ulang: dana akan ditinjau dan masuk ke saldo."}{" "}
+          <Link href={`/produk/${order.items[0]?.product.slug ?? ""}`} className="font-semibold underline">
+            Pesan lagi
+          </Link>
+        </Alert>
+      ) : order.status === "PROCESSING" ? (
         <Alert variant="info">
           <Loader2 aria-hidden="true" className="animate-spin" />
           Pesanan sedang diproses penyedia. Halaman ini akan diperbarui otomatis.

@@ -44,8 +44,70 @@ async function DashboardContent() {
   const pending = steps.filter((s) => !s.done);
 
   return (
-    <div className="flex flex-col gap-8">
-      <h1 className="text-h1">Halo, {first}</h1>
+    <div className="flex flex-col gap-10">
+      {/* Meja kasir: saldo di kiri, kartu langganan di atasnya di kanan. */}
+      <section aria-labelledby="sapaan" className="relative overflow-hidden rounded-2xl bg-hijau-kedai text-putih">
+        <div aria-hidden="true" className="motif-tenda absolute inset-x-0 top-0 h-5 opacity-25 [--tenda-size:44px]" />
+        <div className="grid grid-cols-1 gap-8 px-5 pb-6 pt-10 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:pb-10 lg:pt-12">
+          <div className="flex flex-col gap-6">
+            <h1 id="sapaan" className="text-h2 sm:text-h1">
+              Halo, {first}
+            </h1>
+            <div>
+              <p className="text-caption text-putih/75">Saldo kamu</p>
+              <p className="text-display tabular-nums">{formatRupiah(home.balance)}</p>
+              {home.walletFrozen ? (
+                <p className="text-caption text-kunyit">Saldo sedang dibekukan. Hubungi kami lewat tiket bantuan.</p>
+              ) : null}
+            </div>
+            <div className="flex flex-col gap-2">
+              <p className="text-caption text-putih/75">Isi saldo lewat QRIS</p>
+              <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+                {TOPUP.map((n) => (
+                  <Link
+                    key={n}
+                    href={`/dashboard/deposit?nominal=${n}`}
+                    className="inline-flex min-h-11 items-center justify-center rounded-md border border-putih/30 px-3 text-label tabular-nums transition-colors hover:border-kunyit hover:text-kunyit sm:px-4"
+                  >
+                    {formatRupiah(BigInt(n))}
+                  </Link>
+                ))}
+                <Button asChild size="lg" variant="accent" className="col-span-3 sm:col-auto">
+                  <Link href="/dashboard/deposit">Nominal lain</Link>
+                </Button>
+              </div>
+            </div>
+            <dl className="grid grid-cols-3 gap-4 border-t border-putih/15 pt-4">
+              <div>
+                <dt className="text-caption text-putih/70">Hemat dari level</dt>
+                <dd className="text-label tabular-nums text-kunyit">{formatRupiah(home.stats.saved)}</dd>
+              </div>
+              <div>
+                <dt className="text-caption text-putih/70">Pesanan selesai</dt>
+                <dd className="text-label tabular-nums">{home.stats.completed}</dd>
+              </div>
+              <div>
+                <dt className="text-caption text-putih/70">Riwayat</dt>
+                <dd>
+                  <Link href="/dashboard/wallet" className="text-label underline-offset-4 hover:underline">
+                    Mutasi saldo
+                  </Link>
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <MemberCard
+            className="lg:-rotate-2"
+            holder={first}
+            spent={loyalty.spent.toString()}
+            level={loyalty.current.level}
+            levels={toLevelDto(loyalty.levels)}
+            progress={loyalty.progress}
+            enabled={loyalty.enabled}
+          />
+        </div>
+      </section>
 
       {home.openDeposit ? (
         <Link
@@ -64,121 +126,92 @@ async function DashboardContent() {
         </Link>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <MemberCard
-            holder={first}
-            spent={loyalty.spent.toString()}
-            level={loyalty.current.level}
-            levels={toLevelDto(loyalty.levels)}
-            progress={loyalty.progress}
-            enabled={loyalty.enabled}
-          />
-        </div>
-
-        <section
-          aria-labelledby="saldo"
-          className="flex flex-col justify-between gap-6 rounded-xl border border-border bg-card p-5 sm:p-6 lg:col-span-5"
-        >
-          <div>
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 id="saldo" className="text-label text-muted-foreground">
-                Saldo
-              </h2>
-              <Link href="/dashboard/wallet" className="text-label text-primary hover:underline">
-                Mutasi
-              </Link>
-            </div>
-            <p className="mt-1 text-display tabular-nums">{formatRupiah(home.balance)}</p>
-            <p className="text-caption text-muted-foreground">
-              {home.walletFrozen
-                ? "Saldo sedang dibekukan. Hubungi kami lewat tiket bantuan."
-                : "Dipakai untuk belanja di Kedai Digi, tidak bisa dicairkan."}
-            </p>
-          </div>
-          <div className="flex flex-col gap-2">
-            <p className="text-caption text-muted-foreground">Isi saldo lewat QRIS</p>
-            <div className="grid grid-cols-3 gap-2">
-              {TOPUP.map((n) => (
-                <Link
-                  key={n}
-                  href={`/dashboard/deposit?nominal=${n}`}
-                  className="inline-flex min-h-11 items-center justify-center rounded-md border border-border text-label tabular-nums transition-colors hover:border-primary hover:text-primary"
-                >
-                  {formatRupiah(BigInt(n))}
-                </Link>
-              ))}
-            </div>
-            <Button asChild size="lg">
-              <Link href="/dashboard/deposit">Isi nominal lain</Link>
-            </Button>
-          </div>
-        </section>
-      </div>
-
       {pending.length ? (
-        <section aria-labelledby="langkah" className="flex flex-col gap-3">
-          <h2 id="langkah" className="text-h3">
-            Belum selesai
-          </h2>
-          <ul className="flex flex-wrap gap-2">
-            {steps.map((s) => (
-              <li key={s.label}>
-                {s.done ? (
-                  <span className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-body text-muted-foreground">
-                    <Check aria-hidden="true" className="size-4 text-primary" />
-                    {s.label}
-                    <span className="sr-only">(selesai)</span>
-                  </span>
-                ) : (
-                  <Link
-                    href={s.href}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card pl-4 pr-3 text-label transition-colors hover:border-primary hover:text-primary"
-                  >
-                    {s.label}
-                    <ChevronRight aria-hidden="true" className="size-4" />
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <nav aria-label="Langkah yang belum selesai" className="-mt-4 flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-label text-muted-foreground">Belum selesai:</span>
+          {steps.map((s) =>
+            s.done ? (
+              <span key={s.label} className="inline-flex min-h-11 items-center gap-1.5 px-2 text-body text-muted-foreground">
+                <Check aria-hidden="true" className="size-4 text-primary" />
+                {s.label}
+                <span className="sr-only">(selesai)</span>
+              </span>
+            ) : (
+              <Link
+                key={s.label}
+                href={s.href}
+                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-card pl-4 pr-3 text-label transition-colors hover:border-primary hover:text-primary"
+              >
+                {s.label}
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </Link>
+            ),
+          )}
+        </nav>
       ) : null}
 
       {home.activeOrders.length ? (
         <section aria-labelledby="proses" className="flex flex-col gap-3">
           <h2 id="proses" className="text-h3">
-            Sedang diproses
+            Sedang berjalan
           </h2>
           <ul className="flex flex-col gap-2">
-            {home.activeOrders.map((o) => (
-              <li key={o.orderNumber}>
-                <Link
-                  href={`/dashboard/pesanan/${o.orderNumber}`}
-                  className="flex items-center gap-3 rounded-lg border-l-4 border-primary bg-card p-4 transition-colors hover:bg-secondary/50"
-                >
-                  <Loader2
-                    aria-hidden="true"
-                    className="size-5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-label">
-                      {o.items[0] ? presentName(o.items[0].productName).title : o.orderNumber}
+            {home.activeOrders.map((o) => {
+              const unpaid = o.status === "PENDING_PAYMENT";
+              return (
+                <li key={o.orderNumber}>
+                  <Link
+                    href={`/dashboard/pesanan/${o.orderNumber}`}
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg border-l-4 bg-card p-4 transition-colors hover:bg-secondary/50",
+                      unpaid ? "border-kunyit" : "border-primary",
+                    )}
+                  >
+                    {unpaid ? (
+                      <QrCode aria-hidden="true" className="size-5 shrink-0 text-tinta" />
+                    ) : (
+                      <Loader2
+                        aria-hidden="true"
+                        className="size-5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+                      />
+                    )}
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-label">
+                        {o.items[0] ? presentName(o.items[0].productName).title : o.orderNumber}
+                      </span>
+                      <span className="text-caption text-muted-foreground">
+                        {unpaid
+                          ? "Menunggu pembayaran QRIS. Buka untuk melihat kode QR."
+                          : "Data akun muncul di halaman pesanan begitu penyedia selesai."}
+                      </span>
                     </span>
-                    <span className="text-caption text-muted-foreground">
-                      Data akun muncul di halaman pesanan begitu penyedia selesai.
-                    </span>
-                  </span>
-                  <OrderStatusBadge status={o.status} />
-                </Link>
-              </li>
-            ))}
+                    <OrderStatusBadge status={o.status} />
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <section aria-labelledby="terbaru" className="flex flex-col gap-3 lg:col-span-7">
+      {home.rebuy.length ? (
+        <section aria-labelledby="beli-lagi" className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="beli-lagi" className="text-h3">
+              Beli lagi
+            </h2>
+            {discountBps > 0 ? (
+              <p className="text-caption text-muted-foreground">
+                Sudah termasuk diskon {formatPercentBps(discountBps)} level {loyalty.current.name}
+              </p>
+            ) : null}
+          </div>
+          <ProductGrid products={home.rebuy} levelPrices={home.levelPrices} layout="rail" />
+        </section>
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+        <section aria-labelledby="terbaru" className="flex flex-col gap-4 lg:col-span-8">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="terbaru" className="text-h3">
               Pesanan terbaru
@@ -190,29 +223,26 @@ async function DashboardContent() {
             ) : null}
           </div>
           {home.recentOrders.length ? (
-            <ul className="divide-y divide-border border-y border-border">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {home.recentOrders.map((o) => {
                 const item = o.items[0];
                 return (
                   <li key={o.orderNumber}>
                     <Link
                       href={`/dashboard/pesanan/${o.orderNumber}`}
-                      className="flex items-center gap-3 py-3 transition-colors hover:bg-secondary/40 sm:px-2"
+                      className="kd-tiket group flex h-full bg-card transition-colors hover:bg-secondary/60"
                     >
-                      <ProductLogo category={item?.product.category?.name} name={item?.productName} size="sm" />
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-label">
+                      <span className="grid w-[4.5rem] shrink-0 place-items-center border-r-2 border-dashed border-garis py-4">
+                        <ProductLogo category={item?.product.category?.name} name={item?.productName} size="sm" />
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-1 p-4">
+                        <span className="truncate text-label group-hover:text-primary">
                           {item ? presentName(item.productName).title : o.orderNumber}
                           {item && item.quantity > 1 ? ` ×${item.quantity}` : ""}
                         </span>
                         <span className="text-caption text-muted-foreground">{formatDateTimeWib(o.createdAt)}</span>
-                        <span className="mt-1 sm:hidden">
-                          <OrderStatusBadge status={o.status} />
-                        </span>
-                      </span>
-                      <span className="flex flex-col items-end gap-1">
-                        <span className="text-label tabular-nums">{formatRupiah(o.totalAmount)}</span>
-                        <span className="hidden sm:inline-flex">
+                        <span className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
+                          <span className="text-label tabular-nums">{formatRupiah(o.totalAmount)}</span>
                           <OrderStatusBadge status={o.status} />
                         </span>
                       </span>
@@ -222,8 +252,8 @@ async function DashboardContent() {
               })}
             </ul>
           ) : (
-            <div className="flex flex-col items-start gap-3 border-y border-border py-6">
-              <p className="text-body">Belum ada pesanan. Pilih produk di katalog, bayar pakai saldo.</p>
+            <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border p-6">
+              <p className="text-body">Belum ada pesanan. Pilih produk di katalog, bayar pakai saldo atau QRIS.</p>
               <Button asChild variant="outline">
                 <Link href="/produk">Buka katalog</Link>
               </Button>
@@ -231,12 +261,12 @@ async function DashboardContent() {
           )}
         </section>
 
-        <section aria-labelledby="aktivitas" className="flex flex-col gap-3 lg:col-span-5">
+        <section aria-labelledby="aktivitas" className="flex flex-col gap-4 lg:col-span-4">
           <h2 id="aktivitas" className="text-h3">
             Aktivitas saldo
           </h2>
           {home.recentTx.length ? (
-            <ul className="divide-y divide-border border-y border-border">
+            <ul className="divide-y divide-border rounded-lg bg-card px-4">
               {home.recentTx.map((t) => {
                 const credit = t.direction === "CREDIT";
                 return (
@@ -254,8 +284,8 @@ async function DashboardContent() {
               })}
             </ul>
           ) : (
-            <p className="border-y border-border py-6 text-body text-muted-foreground">
-              Belum ada transaksi. Isi saldo pertama untuk mulai belanja.
+            <p className="rounded-lg border border-dashed border-border p-6 text-body text-muted-foreground">
+              Belum ada transaksi. Isi saldo, atau bayar langsung dengan QRIS saat checkout.
             </p>
           )}
         </section>
@@ -264,16 +294,9 @@ async function DashboardContent() {
       {home.recommendations.length ? (
         <section aria-labelledby="rekomendasi" className="flex flex-col gap-4">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <div>
-              <h2 id="rekomendasi" className="text-h3">
-                {home.milestones.firstOrder ? "Mungkin kamu suka" : "Paling banyak dibeli"}
-              </h2>
-              {discountBps > 0 && home.levelPrices.size ? (
-                <p className="text-caption text-muted-foreground">
-                  Harga sudah termasuk diskon {formatPercentBps(discountBps)} level {loyalty.current.name}.
-                </p>
-              ) : null}
-            </div>
+            <h2 id="rekomendasi" className="text-h3">
+              {home.milestones.firstOrder ? "Mungkin kamu suka" : "Paling banyak dibeli"}
+            </h2>
             <Link href="/produk" className="text-label text-primary hover:underline">
               Buka katalog
             </Link>

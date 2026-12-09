@@ -18,9 +18,12 @@ export async function simulatePaymentAction(formData: FormData) {
   const adapter = getPaymentAdapter();
   if (env().APP_ENV !== "development" || adapter?.code !== "mock") redirect("/dashboard/deposit");
   const id = z.string().uuid().parse(formData.get("id"));
+  // Kembali ke halaman asal (deposit atau pesanan QRIS) — hanya path internal dashboard.
+  const backRaw = String(formData.get("back") ?? "");
+  const back = /^\/dashboard\/[a-z0-9/_-]+$/i.test(backRaw) ? backRaw : `/dashboard/deposit/${id}`;
   const deposit = await getUserDeposit(user.id, id);
   const p = deposit?.payment;
-  if (!p?.providerReference) redirect(`/dashboard/deposit/${id}`);
+  if (!p?.providerReference) redirect(back);
   const event = String(formData.get("event")) === "expired" ? "payment.expired" : "payment.paid";
   const { rawBody, headers } = buildSignedWebhook({
     event,
@@ -30,5 +33,5 @@ export async function simulatePaymentAction(formData: FormData) {
     paid_at: new Date().toISOString(),
   });
   await handlePaymentWebhook("mock", rawBody, headers, { adapter });
-  redirect(`/dashboard/deposit/${id}`);
+  redirect(back);
 }

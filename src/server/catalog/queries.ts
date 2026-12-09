@@ -258,3 +258,11 @@ export async function listRecommendedProducts(input: { categoryIds: string[]; ex
   });
   return [...fromCategories, ...more];
 }
+
+/** Produk publik berdasarkan id, urutan mengikuti `ids` (untuk "Beli lagi" di dashboard). */
+export async function listPublicProductsByIds(ids: string[]) {
+  if (!ids.length) return [];
+  const rows = await db.product.findMany({ where: { ...publicWhere, id: { in: ids } }, select: cardSelect });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.map((id) => byId.get(id)).filter((r): r is (typeof rows)[number] => Boolean(r));
+}

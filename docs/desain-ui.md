@@ -71,3 +71,16 @@ antrean, menu lipat di ponsel. Menu yang tidak boleh dibuka role disembunyikan (
   di bawah pencarian; tangga level interaktif (`LevelLadder`, pola radio + panah).
 - **Dibuang karena terasa template**: badge di atas judul, strip ikon dalam kotak berwarna, kartu terangkat saat
   hover, animasi muncul per kartu, panah di ujung tautan, pemisah titik tengah.
+
+## Iterasi 4: checkout QRIS langsung & dashboard "meja kasir"
+
+- **Dua cara bayar di checkout** (`PaymentChoice`): saldo atau QRIS langsung. Saldo kurang → QRIS terpilih otomatis;
+  QRIS hanya untuk total di dalam batas nominal deposit (`qrisAllowedFor`).
+- **Alur QRIS langsung** (`src/server/orders/direct-qris.ts`): pesanan `PENDING_PAYMENT` + `DIRECT_QRIS` dengan harga
+  terkunci dan tagihan lewat jalur deposit (tanpa pakai ulang tagihan lain). Webhook "paid" → deposit dikreditkan →
+  `settleDirectOrder` memotong saldo untuk pesanan dalam satu transaksi (kunci baris pesanan, idempoten) → antre ke
+  supplier. Kedaluwarsa / batal / gagal → pesanan `CANCELLED`. Dibayar setelah batal → antrean review, bukan
+  memotong. Kode unik QRIS tetap menjadi saldo.
+- **Panel QR bersama** (`QrisPayment`) dipakai halaman deposit dan halaman pesanan.
+- **Dashboard**: pita hijau "meja kasir" dengan motif tenda (saldo, isi cepat, hemat dari level) dan kartu langganan
+  kertas di atasnya; "Beli lagi" dengan harga level; pesanan terbaru sebagai tiket (`.kd-tiket`).

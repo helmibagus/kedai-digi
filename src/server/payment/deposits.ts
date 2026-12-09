@@ -1,5 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import type { Prisma } from "@/generated/prisma/client";
 import { hit, RATE_LIMITS } from "@/server/auth/rate-limit";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
@@ -59,6 +60,13 @@ export async function createDeposit(input: {
   customerName: string;
   requestId?: string;
   now?: Date;
+  /**
+   * false untuk pembayaran pesanan (QRIS langsung): selalu buat tagihan baru, jangan pakai
+   * ulang deposit lain bernominal sama milik pelanggan.
+   */
+  reuse?: boolean;
+  /** Halaman tujuan setelah bayar (default halaman deposit). */
+  returnPath?: string;
 }): Promise<CreateDepositResult> {
   const now = input.now ?? new Date();
   const maintenance = await getMaintenance();
@@ -95,7 +103,7 @@ export async function createDeposit(input: {
       if (base !== input.amount) return false;
       return d.status === "PENDING" || (d.expiresAt?.getTime() ?? 0) - now.getTime() > REUSE_MIN_REMAINING_MS;
     });
-    if (same) return { kind: "reuse" as const, depositId: same.id };
+    if (same && input.reuse !== false) return { kind: "reuse" as const, depositId: same.id };
     if (live.length >= config.maxOpenPerUser) {
       return {
         kind: "error" as const,
@@ -158,7 +166,7 @@ export async function createDeposit(input: {
       reference: reserved.reference,
       amount: input.amount,
       customerName: input.customerName,
-      returnUrl: `${env().APP_URL}/dashboard/deposit/${reserved.depositId}`,
+      returnUrl: `${env().APP_URL}${input.returnPath ?? `/dashboard/deposit/${reserved.depositId}`}`,
       expiresInMinutes: config.expirationMinutes,
     });
     await db.$transaction([
@@ -230,6 +238,7 @@ export async function expireStaleDeposits(opts: { userId?: string; now?: Date } 
         where: { paymentId: { in: expiredIds }, status: "WAITING_PAYMENT" },
         data: { status: "EXPIRED" },
       });
+      await cancelUnpaidOrders(tx, expiredIds, "Waktu pembayaran QRIS habis");
     }
     if (stuckIds.length) {
       await tx.payment.updateMany({
@@ -240,9 +249,31 @@ export async function expireStaleDeposits(opts: { userId?: string; now?: Date } 
         where: { paymentId: { in: stuckIds }, status: "PENDING" },
         data: { status: "FAILED" },
       });
+      await cancelUnpaidOrders(tx, stuckIds, "Kode QRIS gagal dibuat");
     }
     return { expired: expiredIds.length, failed: stuckIds.length };
   });
+}
+
+/**
+ * Pesanan QRIS langsung yang pembayarannya tidak jadi (kedaluwarsa / gagal / dibatalkan) →
+ * CANCELLED. Hanya yang masih PENDING_PAYMENT; pesanan yang sudah dibayar tidak tersentuh.
+ */
+export async function cancelUnpaidOrders(tx: Prisma.TransactionClient, paymentIds: string[], note: string) {
+  if (!paymentIds.length) return 0;
+  const orders = await tx.order.findMany({
+    where: { paymentId: { in: paymentIds }, status: "PENDING_PAYMENT" },
+    select: { id: true },
+  });
+  for (const o of orders) {
+    const n = await tx.order.updateMany({ where: { id: o.id, status: "PENDING_PAYMENT" }, data: { status: "CANCELLED" } });
+    if (!n.count) continue;
+    await tx.orderItem.updateMany({ where: { orderId: o.id, status: "PENDING_PAYMENT" }, data: { status: "CANCELLED" } });
+    await tx.orderStatusHistory.create({
+      data: { orderId: o.id, fromStatus: "PENDING_PAYMENT", toStatus: "CANCELLED", note },
+    });
+  }
+  return orders.length;
 }
 
 /** Pelanggan membatalkan deposit yang belum dibayar. */
@@ -257,6 +288,7 @@ export async function cancelDeposit(depositId: string, userId: string): Promise<
       where: { id: depositId, status: { in: ["WAITING_PAYMENT", "PENDING"] } },
       data: { status: "CANCELLED" },
     });
+    if (n.count === 1 && d.paymentId) await cancelUnpaidOrders(tx, [d.paymentId], "Dibatalkan pelanggan");
     // Payment tetap WAITING sampai kedaluwarsa: QR mungkin sudah dipindai. Bila tetap
     // dibayar, webhook "paid" masuk antrean review (deposit CANCELLED), bukan hilang.
     return n.count === 1;

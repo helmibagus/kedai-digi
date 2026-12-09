@@ -72,3 +72,23 @@ test("supplier menolak → pesanan gagal dan dana kembali ke saldo", async ({ pa
   await expect(page.getByText("Gagal, dana dikembalikan").first()).toBeVisible();
   expect(await walletBalance(page)).toBe(before);
 });
+
+test("checkout langsung dengan QRIS tanpa isi saldo dulu", async ({ page }) => {
+  await login(page, "other");
+  expect(await walletBalance(page)).toBe(0);
+  await page.goto(`/checkout/${gmail.slug}?jumlah=1`);
+  // Saldo kosong → saldo tidak bisa dipilih, QRIS terpilih otomatis.
+  await expect(page.locator("input[name=method][value=saldo]")).toBeDisabled();
+  await expect(page.locator("input[name=method][value=qris]")).toBeChecked();
+  await page.check("input[name=ack]");
+  await page.click("button:has-text('Buat kode QRIS')");
+  await page.waitForURL(/\/dashboard\/pesanan\/KD-\d{6}-[A-Z2-9]{6}$/);
+  const toPay = await page.getByTestId("amount-to-pay").innerText();
+  expect(toPay.replace(/\s/g, "")).toMatch(/^Rp20\.0(0[1-9]|1\d|20)$/);
+  await page.click("button:has-text('Simulasikan pembayaran')");
+  await expect(page.getByText("Selesai").first()).toBeVisible({ timeout: 30_000 });
+  // Hanya kode unik yang tersisa sebagai saldo.
+  const left = await walletBalance(page);
+  expect(left).toBeGreaterThan(0);
+  expect(left).toBeLessThanOrEqual(20);
+});

@@ -348,6 +348,15 @@
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--gerigi) 100%;
 }
 
+/* Tiket pesanan: dua takik setengah lingkaran di garis sobek antara sobekan & badan tiket. */
+.kd-tiket {
+  --takik: 9px;
+  --sobek: 4.5rem;
+  mask:
+    radial-gradient(circle var(--takik) at var(--sobek) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--takik) at var(--sobek) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+}
+
 /* Akordion FAQ: buka/tutup halus (Chromium mendukung ::details-content; peramban lain tetap jalan tanpa animasi). */
 .kd-accordion {
   interpolate-size: allow-keywords;

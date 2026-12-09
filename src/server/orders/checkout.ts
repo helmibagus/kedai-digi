@@ -115,6 +115,57 @@ export async function priceForUser(quote: Pick<CheckoutQuote, "unitPrice" | "cos
   };
 }
 
+export type PreparedOrder = {
+  quote: CheckoutQuote;
+  price: UserPrice;
+  quantity: number;
+  subtotal: bigint;
+  total: bigint;
+  discount: bigint;
+};
+
+export type PrepareProblem = "unavailable" | "price_changed" | "invalid_quantity" | "out_of_stock" | "maintenance";
+
+/**
+ * Pemeriksaan bersama sebelum pesanan dibuat (bayar saldo maupun QRIS langsung): maintenance,
+ * produk masih dijual, harga yang dilihat pelanggan sama dengan harga server (termasuk
+ * potongan level), jumlah dalam batas, dan stok realtime bila supplier mendukung.
+ */
+export async function prepareOrder(input: {
+  userId: string;
+  slug: string;
+  quantity: number;
+  expectedUnitPrice: bigint;
+  expectedPaidUnitPrice?: bigint;
+}): Promise<PreparedOrder | PrepareProblem> {
+  if ((await getMaintenance()).enabled) return "maintenance";
+  const quote = await getCheckoutQuote(input.slug);
+  if (typeof quote === "string") return quote === "price_review" ? "price_changed" : "unavailable";
+  if (quote.unitPrice !== input.expectedUnitPrice) return "price_changed";
+  const price = await priceForUser(quote, input.userId);
+  if (input.expectedPaidUnitPrice !== undefined && price.unitPrice !== input.expectedPaidUnitPrice)
+    return "price_changed";
+  if (!Number.isInteger(input.quantity) || input.quantity < quote.minQty || input.quantity > quote.maxQty)
+    return "invalid_quantity";
+
+  // Stok realtime (bila supplier mendukung). Gagal cek stok tidak menghentikan pembelian:
+  // supplier tetap menolak bila habis, dan dana otomatis dikembalikan ke saldo.
+  const adapter = getSupplierAdapterByCode(quote.supplierCode);
+  if (!adapter?.placeOrder) return "unavailable";
+  if (adapter.getStock) {
+    try {
+      const live = await adapter.getStock(quote.externalId);
+      if (!live.available || live.stock < input.quantity) return "out_of_stock";
+    } catch (error) {
+      log.warn({ err: error, slug: input.slug }, "cek stok gagal, lanjut checkout");
+    }
+  }
+  const qty = BigInt(input.quantity);
+  const subtotal = quote.unitPrice * qty;
+  const total = price.unitPrice * qty;
+  return { quote, price, quantity: input.quantity, subtotal, total, discount: subtotal - total };
+}
+
 export type PlaceOrderResult =
   | { ok: true; orderNumber: string; orderId: string; supplierOrderId: string | null; reused: boolean }
   | { ok: false; code: "insufficient_balance"; shortBy: bigint }
@@ -158,35 +209,10 @@ export async function placeWalletOrder(input: {
       reused: true,
     };
   if (existing) return { ok: false, code: "unavailable" };
-  if ((await getMaintenance()).enabled) return { ok: false, code: "maintenance" };
 
-  const quote = await getCheckoutQuote(input.slug);
-  if (typeof quote === "string")
-    return { ok: false, code: quote === "price_review" ? "price_changed" : "unavailable" };
-  if (quote.unitPrice !== input.expectedUnitPrice) return { ok: false, code: "price_changed" };
-  const price = await priceForUser(quote, input.userId);
-  if (input.expectedPaidUnitPrice !== undefined && price.unitPrice !== input.expectedPaidUnitPrice)
-    return { ok: false, code: "price_changed" };
-  if (!Number.isInteger(input.quantity) || input.quantity < quote.minQty || input.quantity > quote.maxQty)
-    return { ok: false, code: "invalid_quantity" };
-
-  // Stok realtime (bila supplier mendukung). Gagal cek stok tidak menghentikan pembelian:
-  // supplier tetap menolak bila habis, dan saldo otomatis dikembalikan.
-  const adapter = getSupplierAdapterByCode(quote.supplierCode);
-  if (!adapter?.placeOrder) return { ok: false, code: "unavailable" };
-  if (adapter.getStock) {
-    try {
-      const live = await adapter.getStock(quote.externalId);
-      if (!live.available || live.stock < input.quantity) return { ok: false, code: "out_of_stock" };
-    } catch (error) {
-      log.warn({ err: error, slug: input.slug }, "cek stok gagal, lanjut checkout");
-    }
-  }
-
-  const qty = BigInt(input.quantity);
-  const subtotal = quote.unitPrice * qty;
-  const total = price.unitPrice * qty;
-  const discount = subtotal - total;
+  const prepared = await prepareOrder(input);
+  if (typeof prepared === "string") return { ok: false, code: prepared };
+  const { quote, price, subtotal, total, discount } = prepared;
   const orderNumber = newOrderNumber();
   try {
     const created = await db.$transaction(async (tx) => {

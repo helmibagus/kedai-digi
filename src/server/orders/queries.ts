@@ -34,6 +34,17 @@ const detailSelect = {
   totalAmount: true,
   loyaltyLevel: true,
   discountAmount: true,
+  payment: {
+    select: {
+      status: true,
+      reference: true,
+      amount: true,
+      uniqueCode: true,
+      qrString: true,
+      expiresAt: true,
+      deposit: { select: { id: true, status: true } },
+    },
+  },
   createdAt: true,
   completedAt: true,
   invoice: {
