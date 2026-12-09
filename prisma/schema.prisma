@@ -705,6 +705,10 @@ model Order {
   paymentMethod  OrderPaymentMethod
   paymentId      String?            @db.Uuid
   totalAmount    BigInt
+  /// Level pembeli saat pesanan dibuat (0 = tanpa level).
+  loyaltyLevel   Int                @default(0)
+  /// Total potongan level untuk pesanan ini (totalAmount sudah dikurangi).
+  discountAmount BigInt             @default(0)
   exchangeRate   Decimal?           @db.Decimal(18, 6)
   idempotencyKey String             @unique
   expiresAt      DateTime?          @db.Timestamptz(3)
@@ -732,7 +736,10 @@ model OrderItem {
   quantity          Int
   /// Input pelanggan apa adanya (sudah disanitasi), sebagai bukti komplain.
   inputData         Json?
+  /// Harga per item yang dibayar (sudah termasuk potongan level).
   unitPrice         BigInt
+  /// Harga per item sebelum potongan level; null bila tidak ada potongan.
+  listUnitPrice     BigInt?
   /// Snapshot biaya supplier dalam rupiah.
   supplierCost      BigInt
   supplierOrderId   String?
@@ -845,15 +852,17 @@ model DeliveryAccessLog {
 }
 
 model Invoice {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  invoiceNumber String   @unique
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceNumber  String   @unique
   /// Nomor urut untuk penomoran berurutan.
-  sequence      Int      @unique @default(autoincrement())
-  orderId       String   @unique @db.Uuid
-  subtotal      BigInt
-  taxAmount     BigInt   @default(0)
-  total         BigInt
-  issuedAt      DateTime @default(now()) @db.Timestamptz(3)
+  sequence       Int      @unique @default(autoincrement())
+  orderId        String   @unique @db.Uuid
+  subtotal       BigInt
+  /// Potongan level pembeli (total = subtotal - discountAmount + taxAmount).
+  discountAmount BigInt   @default(0)
+  taxAmount      BigInt   @default(0)
+  total          BigInt
+  issuedAt       DateTime @default(now()) @db.Timestamptz(3)
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
 }

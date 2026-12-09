@@ -14,6 +14,7 @@ const schema = z.object({
   slug: z.string().regex(/^[a-z0-9-]{1,200}$/),
   quantity: z.coerce.number().int().min(1).max(1000),
   unitPrice: z.string().regex(/^\d{1,12}$/),
+  paidUnitPrice: z.string().regex(/^\d{1,12}$/),
   idempotencyKey: z.string().uuid(),
   ack: z.literal("on"),
 });
@@ -27,6 +28,7 @@ export async function confirmCheckoutAction(formData: FormData) {
     slug: formData.get("slug"),
     quantity: formData.get("quantity"),
     unitPrice: formData.get("unitPrice"),
+    paidUnitPrice: formData.get("paidUnitPrice"),
     idempotencyKey: formData.get("idempotencyKey"),
     ack: formData.get("ack"),
   };
@@ -46,6 +48,7 @@ export async function confirmCheckoutAction(formData: FormData) {
     slug: input.slug,
     quantity: input.quantity,
     expectedUnitPrice: BigInt(input.unitPrice),
+    expectedPaidUnitPrice: BigInt(input.paidUnitPrice),
     idempotencyKey: input.idempotencyKey,
   });
   if (!result.ok) back(result.code);

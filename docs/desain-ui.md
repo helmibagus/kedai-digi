@@ -53,3 +53,21 @@ antrean, menu lipat di ponsel. Menu yang tidak boleh dibuka role disembunyikan (
   (`/dashboard/deposit?nominal=`), checklist "Mulai di Kedai Digi" dengan progress (hilang setelah lengkap, diganti
   ringkasan belanja), pesanan yang sedang diproses disorot, pesanan terbaru, aktivitas saldo, dan rekomendasi
   produk berdasarkan kategori yang pernah dibeli.
+
+## Iterasi 3: level pembeli & tampilan tanpa pola template
+
+- **Level pembeli** (`src/shared/loyalty.ts`, `src/server/account/loyalty.ts`): default Langganan Rp200.000 (1%),
+  Akrab Rp500.000 (2%), Setia Rp1.000.000 (3%), Juragan Rp2.500.000 (4%), Sultan Rp5.000.000 (5%). Diubah admin di
+  /admin/pengaturan#level (re-auth + AuditLog), disimpan di SiteSetting `loyalty`.
+  - Total belanja = item pesanan selesai/sebagian dikurangi refund yang sudah dikembalikan.
+  - Diskon dihitung di server saat checkout dan masuk ke `OrderItem.unitPrice` (harga dibayar), sehingga refund
+    otomatis memakai harga setelah diskon. `listUnitPrice`, `Order.discountAmount/loyaltyLevel`, dan
+    `Invoice.discountAmount` menyimpan jejaknya.
+  - Harga setelah diskon tidak pernah di bawah modal + `minMargin` (pengaturan harga).
+  - Form checkout mengirim harga yang dilihat pembeli; berbeda dengan hitungan server → `price_changed`.
+- **Elemen utama dashboard**: kartu langganan bergaya kartu stempel (`MemberCard`), satu-satunya animasi otomatis
+  (`.kd-stamp`, sekali, mati saat reduced-motion). Slot cap bisa diketuk untuk melihat syarat level.
+- **Beranda**: struk contoh di hero (`.kd-struk`, tepi bergerigi) menggantikan daftar langkah; "Sering dibeli"
+  di bawah pencarian; tangga level interaktif (`LevelLadder`, pola radio + panah).
+- **Dibuang karena terasa template**: badge di atas judul, strip ikon dalam kotak berwarna, kartu terangkat saat
+  hover, animasi muncul per kartu, panah di ujung tautan, pemisah titik tengah.

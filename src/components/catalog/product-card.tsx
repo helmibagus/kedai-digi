@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   AtSign,
   Gamepad2,
   Gift,
@@ -12,7 +11,6 @@ import {
   Zap,
 } from "lucide-react";
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import { ProductLogo } from "@/components/catalog/product-logo";
 import { Badge } from "@/components/ui/badge";
 import { presentCategory, presentProduct, stockLabel } from "@/server/catalog/present";
@@ -95,7 +93,16 @@ export function StockPill({ stock, className }: { stock: number | null | undefin
   );
 }
 
-export function ProductCard({ product, priority }: { product: ProductCardData; priority?: boolean }) {
+export function ProductCard({
+  product,
+  priority,
+  levelPrice,
+}: {
+  product: ProductCardData;
+  priority?: boolean;
+  /** Harga setelah potongan level pembeli yang sedang login (bila ada). */
+  levelPrice?: bigint;
+}) {
   const { title, tags } = presentProduct(product);
   const category = product.category ? presentCategory(product.category.name) : null;
   const stock = product.supplierProducts[0]?.stock;
@@ -105,7 +112,7 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
       href={`/produk/${product.slug}`}
       prefetch={priority ? true : undefined}
       title={title}
-      className="group flex h-full cursor-pointer flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-kartu transition duration-200 ease-out hover:-translate-y-1 hover:border-primary/40 hover:shadow-angkat focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-4"
+      className="group flex h-full cursor-pointer flex-col gap-3 rounded-lg border border-border bg-card p-3 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-4"
     >
       {product.imageUrl?.startsWith("/") ? (
         <ProductThumb
@@ -152,14 +159,18 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
         </ul>
       ) : null}
       <div className="mt-auto flex flex-col gap-1 border-t border-border pt-3 sm:flex-row sm:items-end sm:justify-between sm:gap-2">
-        <p className="text-harga text-foreground">{formatRupiah(product.sellingPrice)}</p>
-        <span className="flex items-center gap-2">
-          <StockPill stock={stock} className="whitespace-nowrap sm:pb-1" />
-          <ArrowRight
-            aria-hidden="true"
-            className="hidden size-4 -translate-x-1 text-primary opacity-0 transition duration-200 group-hover:translate-x-0 group-hover:opacity-100 sm:block"
-          />
-        </span>
+        {levelPrice !== undefined && levelPrice < product.sellingPrice ? (
+          <p className="flex flex-col">
+            <s className="text-caption text-muted-foreground tabular-nums">{formatRupiah(product.sellingPrice)}</s>
+            <span className="text-harga text-primary tabular-nums">
+              <span className="sr-only">Harga levelmu </span>
+              {formatRupiah(levelPrice)}
+            </span>
+          </p>
+        ) : (
+          <p className="text-harga text-foreground">{formatRupiah(product.sellingPrice)}</p>
+        )}
+        <StockPill stock={stock} className="whitespace-nowrap sm:pb-1" />
       </div>
     </Link>
   );
@@ -169,9 +180,11 @@ export function ProductGrid({
   products,
   priorityCount = 0,
   layout = "grid",
+  levelPrices,
 }: {
   products: ProductCardData[];
   priorityCount?: number;
+  levelPrices?: Map<string, bigint>;
   /** "rail": di layar kecil jadi rel geser horizontal (snap), di sm+ tetap grid. */
   layout?: "grid" | "rail";
 }) {
@@ -187,11 +200,10 @@ export function ProductGrid({
       {products.map((p, i) => (
         <li
           key={p.id}
-          className={rail ? "kd-rise flex w-[72%] shrink-0 snap-start sm:w-auto" : "kd-rise flex"}
-          style={{ "--i": Math.min(i, 8) } as CSSProperties}
+          className={rail ? "flex w-[72%] shrink-0 snap-start sm:w-auto" : "flex"}
         >
           <div className="flex w-full [&>a]:w-full">
-            <ProductCard product={p} priority={i < priorityCount} />
+            <ProductCard product={p} priority={i < priorityCount} levelPrice={levelPrices?.get(p.id)} />
           </div>
         </li>
       ))}

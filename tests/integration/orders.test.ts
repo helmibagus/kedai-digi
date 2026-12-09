@@ -241,4 +241,109 @@ describe.skipIf(!url)("orders (database)", () => {
     expect(await place(u.id, 11)).toMatchObject({ ok: false, code: "invalid_quantity" });
     expect(await balanceOf(u.id)).toBe(10_000n);
   });
+  /** Riwayat belanja selesai senilai `amount` (satu item) untuk menaikkan level. */
+  const history = async (userId: string, amount: bigint, status: "COMPLETED" | "FAILED" = "COMPLETED") => {
+    const product = await db.product.findUniqueOrThrow({ where: { slug } });
+    return db.order.create({
+      data: {
+        orderNumber: `KD-H${randomUUID().slice(0, 8)}`,
+        userId,
+        status,
+        paymentMethod: "WALLET",
+        totalAmount: amount,
+        idempotencyKey: randomUUID(),
+        items: {
+          create: {
+            productId: product.id,
+            productName: "Riwayat",
+            quantity: 1,
+            unitPrice: amount,
+            supplierCost: 0n,
+            status,
+          },
+        },
+      },
+      include: { items: true },
+    });
+  };
+
+  it("applies the buyer level discount server-side and records it on the order & invoice", async () => {
+    behaviour.place = "ok";
+    const loyalty = await import("@/server/account/loyalty");
+    const u = await customer(50_000n);
+    await history(u.id, 600_000n); // Level 2 → 2%
+    await history(u.id, 5_000_000n, "FAILED"); // gagal: tidak dihitung
+    expect(await loyalty.getNetSpent(u.id)).toBe(600_000n);
+
+    const quote = await checkout.getCheckoutQuote(slug);
+    if (typeof quote === "string") throw new Error(quote);
+    const price = await checkout.priceForUser(quote, u.id);
+    expect(price).toMatchObject({ listUnitPrice: 10_000n, unitPrice: 9_800n, level: 2, discountBps: 200 });
+
+    // Harga yang dilihat berbeda dengan perhitungan server → ditolak, saldo utuh.
+    expect(
+      await checkout.placeWalletOrder({
+        userId: u.id,
+        slug,
+        quantity: 1,
+        expectedUnitPrice: 10_000n,
+        expectedPaidUnitPrice: 10_000n,
+        idempotencyKey: randomUUID(),
+      }),
+    ).toMatchObject({ ok: false, code: "price_changed" });
+    expect(await balanceOf(u.id)).toBe(50_000n);
+
+    const r = await checkout.placeWalletOrder({
+      userId: u.id,
+      slug,
+      quantity: 2,
+      expectedUnitPrice: 10_000n,
+      expectedPaidUnitPrice: 9_800n,
+      idempotencyKey: randomUUID(),
+    });
+    if (!r.ok) throw new Error(r.code);
+    const o = await order(r.orderNumber);
+    expect(o).toMatchObject({ totalAmount: 19_600n, discountAmount: 400n, loyaltyLevel: 2 });
+    expect(o.items[0]).toMatchObject({ unitPrice: 9_800n, listUnitPrice: 10_000n });
+    expect(o.invoice).toMatchObject({ subtotal: 20_000n, discountAmount: 400n, total: 19_600n });
+    expect(await balanceOf(u.id)).toBe(30_400n);
+  });
+
+  it("refunds reduce the net spend and the discount never goes below cost + minimum margin", async () => {
+    const loyalty = await import("@/server/account/loyalty");
+    const u = await customer(0n);
+    const h = await history(u.id, 300_000n);
+    await db.refund.create({
+      data: {
+        orderItemId: h.items[0]!.id,
+        amount: 150_000n,
+        reason: "uji",
+        type: "MANUAL",
+        status: "COMPLETED",
+        referenceKey: `itest:${randomUUID()}`,
+      },
+    });
+    expect(await loyalty.getNetSpent(u.id)).toBe(150_000n);
+    expect((await loyalty.getUserLoyalty(u.id)).current.level).toBe(0);
+
+    // Admin menaikkan diskon ke 20%: modal 7.500 + margin minimum 500 = batas 8.000.
+    const admin = await db.user.create({ data: { email: `a-${randomUUID()}@test.local`, role: "SUPER_ADMIN" } });
+    await loyalty.saveLoyaltyConfig(
+      { enabled: true, levels: [{ level: 1, name: "Uji", minSpent: 1n, discountBps: 2_000 }] },
+      admin.id,
+    );
+    try {
+      const quote = await checkout.getCheckoutQuote(slug);
+      if (typeof quote === "string") throw new Error(quote);
+      expect((await checkout.priceForUser(quote, u.id)).unitPrice).toBe(8_000n);
+
+      await loyalty.saveLoyaltyConfig(
+        { enabled: false, levels: [{ level: 1, name: "Uji", minSpent: 1n, discountBps: 2_000 }] },
+        admin.id,
+      );
+      expect((await checkout.priceForUser(quote, u.id)).unitPrice).toBe(10_000n);
+    } finally {
+      await db.siteSetting.delete({ where: { key: loyalty.LOYALTY_SETTING_KEY } });
+    }
+  });
 });

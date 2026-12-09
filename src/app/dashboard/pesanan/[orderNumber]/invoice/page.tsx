@@ -103,9 +103,9 @@ async function Invoice({ params }: Pick<PageProps<"/dashboard/pesanan/[orderNumb
               <tr key={i.id}>
                 <td className="py-2 pr-2">{presentName(i.productName).title}</td>
                 <td className="py-2 text-right tabular-nums">{i.quantity}</td>
-                <td className="py-2 text-right tabular-nums">{formatRupiah(i.unitPrice)}</td>
+                <td className="py-2 text-right tabular-nums">{formatRupiah(i.listUnitPrice ?? i.unitPrice)}</td>
                 <td className="py-2 text-right tabular-nums">
-                  {formatRupiah(i.unitPrice * BigInt(i.quantity))}
+                  {formatRupiah((i.listUnitPrice ?? i.unitPrice) * BigInt(i.quantity))}
                 </td>
               </tr>
             ))}
@@ -117,6 +117,14 @@ async function Invoice({ params }: Pick<PageProps<"/dashboard/pesanan/[orderNumb
               </td>
               <td className="py-2 text-right tabular-nums">{formatRupiah(inv.subtotal)}</td>
             </tr>
+            {inv.discountAmount > 0n ? (
+              <tr>
+                <td colSpan={3} className="py-1 text-right text-muted-foreground">
+                  Potongan Level {order.loyaltyLevel}
+                </td>
+                <td className="py-1 text-right tabular-nums">−{formatRupiah(inv.discountAmount)}</td>
+              </tr>
+            ) : null}
             {inv.taxAmount > 0n ? (
               <tr>
                 <td colSpan={3} className="py-1 text-right text-muted-foreground">

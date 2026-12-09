@@ -1,5 +1,6 @@
 import "server-only";
 import type { OrderStatus } from "@/generated/prisma/client";
+import { activeDiscountBps, getUserLoyalty, levelPricesFor } from "@/server/account/loyalty";
 import { listRecommendedProducts } from "@/server/catalog/queries";
 import { db } from "@/server/db";
 
@@ -8,7 +9,7 @@ const ACTIVE: OrderStatus[] = ["PENDING", "PENDING_PAYMENT", "PROCESSING", "UNKN
 /** Data beranda akun pelanggan (dashboard): saldo, langkah awal, pesanan, aktivitas, rekomendasi. */
 export async function getCustomerHome(userId: string) {
   const now = new Date();
-  const [wallet, paidDeposits, openDeposit, orderCount, spent, activeOrders, recentOrders, recentTx, bought] =
+  const [wallet, paidDeposits, openDeposit, orderCount, spent, activeOrders, recentOrders, recentTx, bought, loyalty] =
     await Promise.all([
       db.wallet.findUnique({ where: { userId }, select: { id: true, balance: true, status: true } }),
       db.deposit.count({ where: { userId, status: "PAID" } }),
@@ -60,11 +61,13 @@ export async function getCustomerHome(userId: string) {
         distinct: ["productId"],
         take: 50,
       }),
+      getUserLoyalty(userId),
     ]);
   const recommendations = await listRecommendedProducts({
     categoryIds: [...new Set(bought.map((b) => b.product.categoryId).filter((c): c is string => Boolean(c)))],
     excludeIds: bought.map((b) => b.productId),
   });
+  const levelPrices = await levelPricesFor(recommendations, activeDiscountBps(loyalty));
   return {
     balance: wallet?.balance ?? 0n,
     walletFrozen: wallet?.status === "FROZEN",
@@ -77,5 +80,7 @@ export async function getCustomerHome(userId: string) {
     recentOrders,
     recentTx,
     recommendations,
+    levelPrices,
+    loyalty,
   };
 }

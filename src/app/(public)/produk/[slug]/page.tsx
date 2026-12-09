@@ -20,12 +20,16 @@ import { Breadcrumbs, Storefront } from "@/components/catalog/storefront";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { activeDiscountBps, getPublicLoyaltyConfig, getUserLoyalty, levelPricesFor } from "@/server/account/loyalty";
+import { getCurrentUser } from "@/server/auth/session";
 import { publicSiteUrl } from "@/server/brand";
 import { getLiveStock } from "@/server/catalog/live-stock";
 import { presentCategory, presentName, presentProduct } from "@/server/catalog/present";
 import { getPublicProduct, listRelatedProducts } from "@/server/catalog/queries";
 import { plainSummary, sanitizeDescription } from "@/server/catalog/rich-text";
 import { formatRupiah } from "@/shared/format";
+import { formatPercentBps } from "@/shared/loyalty";
+import { connection } from "next/server";
 
 const DELIVERY = {
   CODE: {
@@ -219,6 +223,11 @@ async function ProductDetail({ params }: Pick<PageProps<"/produk/[slug]">, "para
                 <StockPill stock={0} />
               )}
             </div>
+            {source ? (
+              <Suspense fallback={<div className="h-10" aria-hidden="true" />}>
+                <LevelPriceHint productId={product.id} sellingPrice={product.sellingPrice} />
+              </Suspense>
+            ) : null}
             {!source ? (
               <p className="rounded-md bg-muted px-3 py-2 text-caption text-muted-foreground">
                 Stok sedang habis di penyedia. Halaman ini tetap ada; cek lagi nanti atau lihat produk serupa
@@ -334,6 +343,49 @@ async function Related({
       <ProductGrid products={items} />
     </section>
   );
+}
+
+/**
+ * Harga sesuai level pembeli yang sedang login (dirender saat request, halaman tetap PPR).
+ * Tamu melihat ajakan singkat ke penjelasan level di beranda.
+ */
+async function LevelPriceHint({ productId, sellingPrice }: { productId: string; sellingPrice: bigint }) {
+  await connection();
+  const user = await getCurrentUser();
+  if (!user) {
+    const config = await getPublicLoyaltyConfig();
+    const top = config.levels.at(-1);
+    if (!config.enabled || !top) return null;
+    return (
+      <p className="text-caption text-muted-foreground">
+        Pembeli langganan dapat diskon sampai {formatPercentBps(top.discountBps)}.{" "}
+        <Link href="/#level" className="font-semibold text-primary hover:underline">
+          Cara naik level
+        </Link>
+      </p>
+    );
+  }
+  const loyalty = await getUserLoyalty(user.id);
+  const bps = activeDiscountBps(loyalty);
+  const price = (await levelPricesFor([{ id: productId, sellingPrice }], bps)).get(productId);
+  if (price !== undefined) {
+    return (
+      <p className="rounded-md bg-secondary px-3 py-2 text-body">
+        Harga level {loyalty.current.name} kamu:{" "}
+        <strong className="text-primary tabular-nums">{formatRupiah(price)}</strong>{" "}
+        <span className="text-caption text-muted-foreground">(hemat {formatRupiah(sellingPrice - price)})</span>
+      </p>
+    );
+  }
+  if (loyalty.next && loyalty.enabled) {
+    return (
+      <p className="text-caption text-muted-foreground">
+        Belanja {formatRupiah(loyalty.toNext)} lagi untuk level {loyalty.next.name}, diskon{" "}
+        {formatPercentBps(loyalty.next.discountBps)} semua produk.
+      </p>
+    );
+  }
+  return null;
 }
 
 /** Stok terkini dari supplier (cache ±1 menit); fallback ke stok sinkron terakhir. */

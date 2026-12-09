@@ -133,10 +133,6 @@ export async function getHomeSections() {
     newest: newest.filter((p) => !popularIds.has(p.id)).slice(0, 8),
     categories: ordered.slice(0, 10),
     byCategory: byCategory.filter((c) => c.products.length),
-    stats: {
-      products: categories.reduce((n, c) => n + c.productCount, 0),
-      categories: categories.length,
-    },
   };
 }
 

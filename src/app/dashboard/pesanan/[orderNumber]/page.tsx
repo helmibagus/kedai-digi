@@ -115,6 +115,7 @@ async function OrderDetail({ params }: Pick<PageProps<"/dashboard/pesanan/[order
                 </Link>
                 <p className="text-caption text-muted-foreground">
                   {item.quantity} × {formatRupiah(item.unitPrice)}
+                  {item.listUnitPrice ? ` (harga normal ${formatRupiah(item.listUnitPrice)}, potongan level)` : ""}
                   {item.status === "PARTIAL" && item.remains ? ` · ${item.remains} item tidak terproses` : ""}
                 </p>
               </div>

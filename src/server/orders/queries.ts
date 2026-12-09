@@ -32,9 +32,13 @@ const detailSelect = {
   status: true,
   paymentMethod: true,
   totalAmount: true,
+  loyaltyLevel: true,
+  discountAmount: true,
   createdAt: true,
   completedAt: true,
-  invoice: { select: { invoiceNumber: true, issuedAt: true, subtotal: true, taxAmount: true, total: true } },
+  invoice: {
+    select: { invoiceNumber: true, issuedAt: true, subtotal: true, discountAmount: true, taxAmount: true, total: true },
+  },
   statusHistory: { orderBy: { createdAt: "asc" }, select: { toStatus: true, note: true, createdAt: true } },
   items: {
     orderBy: { createdAt: "asc" },
@@ -43,6 +47,7 @@ const detailSelect = {
       productName: true,
       quantity: true,
       unitPrice: true,
+      listUnitPrice: true,
       status: true,
       remains: true,
       supplierStatus: true,

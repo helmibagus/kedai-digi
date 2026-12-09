@@ -16,7 +16,8 @@ import { requireUser } from "@/server/auth/session";
 import { presentName } from "@/server/catalog/present";
 import { formatRupiah } from "@/shared/format";
 import { getMaintenance } from "@/server/ops/settings";
-import { getCheckoutQuote } from "@/server/orders/checkout";
+import { getCheckoutQuote, priceForUser } from "@/server/orders/checkout";
+import { formatPercentBps } from "@/shared/loyalty";
 import { getPaymentConfig } from "@/server/wallet/config";
 import { confirmCheckoutAction } from "./actions";
 
@@ -77,12 +78,15 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[slug]">)
   const quantity = Number.isFinite(requested)
     ? Math.min(quote.maxQty, Math.max(quote.minQty, requested))
     : quote.minQty;
-  const total = quote.unitPrice * BigInt(quantity);
-  const [wallet, payment, maintenance] = await Promise.all([
+  const [wallet, payment, maintenance, price] = await Promise.all([
     getWalletBalance(user.id),
     getPaymentConfig(),
     getMaintenance(),
+    priceForUser(quote, user.id),
   ]);
+  const subtotal = quote.unitPrice * BigInt(quantity);
+  const total = price.unitPrice * BigInt(quantity);
+  const discount = subtotal - total;
   const balance = wallet?.balance ?? 0n;
   const short = total > balance ? total - balance : 0n;
   const topUp = short > 0n ? (short > payment.minDeposit ? roundUp(short, 1_000n) : payment.minDeposit) : 0n;
@@ -97,7 +101,7 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[slug]">)
         params={{
           currency: "IDR",
           value: Number(total),
-          items: [{ item_id: quote.slug, item_name: title, price: Number(quote.unitPrice), quantity }],
+          items: [{ item_id: quote.slug, item_name: title, price: Number(price.unitPrice), quantity }],
         }}
       />
       <h1 className="text-h1">Checkout</h1>
@@ -108,7 +112,16 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[slug]">)
           <ProductLogo category={quote.categoryName} name={quote.name} size="md" />
           <div className="min-w-0">
             <p className="text-label">{title}</p>
-            <p className="text-caption text-muted-foreground">{formatRupiah(quote.unitPrice)} per item</p>
+            <p className="text-caption text-muted-foreground">
+              {discount > 0n ? (
+                <>
+                  <s>{formatRupiah(quote.unitPrice)}</s>{" "}
+                  <span className="font-semibold text-foreground">{formatRupiah(price.unitPrice)}</span> per item
+                </>
+              ) : (
+                <>{formatRupiah(quote.unitPrice)} per item</>
+              )}
+            </p>
           </div>
         </div>
 
@@ -139,7 +152,17 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[slug]">)
           <dt className="text-muted-foreground">
             {quantity} × {formatRupiah(quote.unitPrice)}
           </dt>
-          <dd className="text-right tabular-nums">{formatRupiah(total)}</dd>
+          <dd className="text-right tabular-nums">{formatRupiah(subtotal)}</dd>
+          {discount > 0n ? (
+            <>
+              <dt className="text-success">
+                Potongan Level {price.level} {price.levelName} ({formatPercentBps(price.discountBps)})
+              </dt>
+              <dd className="text-right tabular-nums text-success" data-testid="checkout-discount">
+                −{formatRupiah(discount)}
+              </dd>
+            </>
+          ) : null}
           <dt className="text-label">Total bayar</dt>
           <dd className="text-right text-label tabular-nums" data-testid="checkout-total">
             {formatRupiah(total)}
@@ -177,6 +200,7 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[slug]">)
           <input type="hidden" name="slug" value={quote.slug} />
           <input type="hidden" name="quantity" value={quantity} />
           <input type="hidden" name="unitPrice" value={quote.unitPrice.toString()} />
+          <input type="hidden" name="paidUnitPrice" value={price.unitPrice.toString()} />
           <input type="hidden" name="idempotencyKey" value={randomUUID()} />
           <label className="flex items-start gap-3 text-body">
             <input type="checkbox" name="ack" required className="mt-1 size-4 shrink-0" />

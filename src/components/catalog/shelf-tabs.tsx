@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/shared/utils";
@@ -47,9 +46,9 @@ export function ShelfTabs({ tabs, title, titleId }: { tabs: ShelfTab[]; title: s
         {current ? (
           <Link
             href={current.href}
-            className="inline-flex items-center gap-1 text-label text-primary hover:underline"
+            className="text-label text-primary hover:underline"
           >
-            Lihat semua <ArrowRight aria-hidden="true" className="size-4" />
+            Lihat semua
           </Link>
         ) : null}
       </div>
@@ -97,8 +96,7 @@ export function ShelfTabs({ tabs, title, titleId }: { tabs: ShelfTab[]; title: s
           tabIndex={0}
           className="focus-visible:outline-none"
         >
-          {/* key memicu ulang animasi kd-rise kartu saat tab berganti */}
-          <div key={i === active ? `on-${t.key}` : t.key}>{t.content}</div>
+          {t.content}
         </div>
       ))}
     </div>

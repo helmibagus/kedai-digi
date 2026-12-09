@@ -322,6 +322,32 @@
 .kd-ping {
   animation: kd-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
+/* Cap level di kartu langganan: satu kali "dicap" saat halaman dibuka. */
+@keyframes kd-stamp {
+  0% {
+    scale: 1.9;
+    opacity: 0;
+  }
+  55% {
+    scale: 0.9;
+    opacity: 1;
+  }
+  100% {
+    scale: 1;
+  }
+}
+.kd-stamp {
+  display: inline-block;
+  animation: kd-stamp 0.5s cubic-bezier(0.3, 1.4, 0.6, 1) 0.35s both;
+}
+
+/* Struk: tepi bawah bergerigi seperti kertas struk kasir. */
+.kd-struk {
+  --gerigi: 14px;
+  padding-bottom: calc(var(--gerigi) + 1.25rem);
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--gerigi) 100%;
+}
+
 /* Akordion FAQ: buka/tutup halus (Chromium mendukung ::details-content; peramban lain tetap jalan tanpa animasi). */
 .kd-accordion {
   interpolate-size: allow-keywords;
@@ -338,6 +364,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .kd-stamp {
+    animation: none;
+  }
   .kd-accordion::details-content {
     transition: none;
   }
