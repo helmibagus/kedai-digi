@@ -1,4 +1,5 @@
 import { ShieldAlert, Wallet } from "lucide-react";
+import { TrackEvent } from "@/components/analytics/track-event";
 import { getWalletBalance } from "@/server/wallet/queries";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -90,6 +91,14 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[slug]">)
   return (
     <>
       <Breadcrumbs items={[{ href: `/produk/${quote.slug}`, label: title }, { label: "Checkout" }]} />
+      <TrackEvent
+        name="begin_checkout"
+        params={{
+          currency: "IDR",
+          value: Number(total),
+          items: [{ item_id: quote.slug, item_name: title, price: Number(quote.unitPrice), quantity }],
+        }}
+      />
       <h1 className="text-h1">Checkout</h1>
       {galat && ERRORS[galat] ? <Alert variant="warning">{ERRORS[galat]}</Alert> : null}
 

@@ -323,7 +323,10 @@ describe.skipIf(!url)("Phase 6: tiket, pelanggan, laporan, maintenance (database
         idempotencyKey: randomUUID(),
       },
     });
-    const all = await metrics.operationalMetrics(new Date(Date.now() - 3_600_000), new Date(Date.now() + 60_000));
+    const all = await metrics.operationalMetrics(
+      new Date(Date.now() - 3_600_000),
+      new Date(Date.now() + 60_000),
+    );
     expect(all.conversion.newCustomers).toBeGreaterThanOrEqual(1);
     expect(all.conversion.converted).toBeGreaterThanOrEqual(1);
     expect(all.conversion.rate).not.toBeNull();

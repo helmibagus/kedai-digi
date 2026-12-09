@@ -1,7 +1,7 @@
 "use server";
 
 import { AuthError, CredentialsSignin } from "next-auth";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { signIn, signOut, type LoginErrorCode } from "@/auth";
@@ -68,6 +68,8 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     throw error;
   }
 
+  // Penanda sekali pakai untuk event GA4 "login" (dibaca & dihapus oleh LoginEvent di browser).
+  (await cookies()).set("kd_ev", "login", { maxAge: 60, path: "/", sameSite: "lax", httpOnly: false });
   redirect(callbackUrl ?? (await homePathFor(email)));
 }
 

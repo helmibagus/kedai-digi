@@ -1,4 +1,5 @@
 import { CheckCircle2, Clock, Download, QrCode, Smartphone, XCircle } from "lucide-react";
+import { TrackEvent } from "@/components/analytics/track-event";
 import { getUserDeposit } from "@/server/wallet/queries";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -68,15 +69,27 @@ async function DepositPayment({ params }: Pick<PageProps<"/dashboard/deposit/[id
         </>
       ) : deposit.status === "WAITING_PAYMENT" && payment?.qrString && payment.expiresAt ? (
         !isPast(payment.expiresAt) ? (
-          <WaitingPayment
-            depositId={deposit.id}
-            qrString={payment.qrString}
-            total={deposit.amount}
-            base={base}
-            uniqueCode={payment.uniqueCode}
-            expiresAt={payment.expiresAt}
-            isDev={isDev}
-          />
+          <>
+            <TrackEvent
+              name="deposit_created"
+              params={{ currency: "IDR", value: Number(deposit.amount), payment_type: "QRIS" }}
+              once={deposit.id}
+            />
+            <TrackEvent
+              name="add_payment_info"
+              params={{ currency: "IDR", value: Number(deposit.amount), payment_type: "QRIS" }}
+              once={deposit.id}
+            />
+            <WaitingPayment
+              depositId={deposit.id}
+              qrString={payment.qrString}
+              total={deposit.amount}
+              base={base}
+              uniqueCode={payment.uniqueCode}
+              expiresAt={payment.expiresAt}
+              isDev={isDev}
+            />
+          </>
         ) : (
           <>
             <Alert variant="warning">
@@ -88,6 +101,11 @@ async function DepositPayment({ params }: Pick<PageProps<"/dashboard/deposit/[id
         )
       ) : deposit.status === "PAID" ? (
         <div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-6 text-center">
+          <TrackEvent
+            name="deposit_paid"
+            params={{ currency: "IDR", value: Number(deposit.amount), payment_type: "QRIS" }}
+            once={deposit.id}
+          />
           <CheckCircle2 aria-hidden="true" className="mx-auto size-12 text-success" />
           <div className="flex flex-col gap-1">
             <p className="text-h2">Deposit berhasil</p>
