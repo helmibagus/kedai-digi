@@ -58,6 +58,9 @@ const schema = z.object({
     .regex(/^-?\d{3,20}$/)
     .optional(),
 
+  /** Cloudflare Turnstile (PRD 19.1). Aktif bila ini + NEXT_PUBLIC_TURNSTILE_SITE_KEY terpasang. */
+  TURNSTILE_SECRET_KEY: z.string().min(10).optional(),
+
   SENTRY_DSN: z.string().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 });

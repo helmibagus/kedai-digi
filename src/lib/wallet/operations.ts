@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma, RefundType, TransactionDirection } from "@/generated/prisma/client";
 import { writeAuditLog } from "@/lib/audit";
+import { assertActorCan } from "@/lib/auth/actor";
 import { db } from "@/lib/db";
 import { getLogger } from "@/lib/observability/logger";
 import { InsufficientBalanceError, lockWallet, postToWallet } from "./ledger";
@@ -105,6 +106,7 @@ export async function creditDepositManually(depositId: string, opts: { actorId: 
       FROM "Deposit" WHERE "id" = ${depositId}::uuid FOR UPDATE`;
     const d = rows[0];
     if (!d) throw new ManualCreditError("Deposit tidak ditemukan");
+    await assertActorCan(opts.actorId, "deposits.review", tx);
     if (!(MANUAL_CREDIT_STATUSES as readonly string[]).includes(d.status)) {
       throw new ManualCreditError(`Deposit berstatus ${d.status} tidak bisa dikreditkan manual`);
     }
@@ -238,6 +240,7 @@ export async function requestAdjustment(input: {
     throw new AdjustmentError("Nominal tidak valid", "INVALID");
   if (reason.length < 5) throw new AdjustmentError("Alasan minimal 5 karakter", "INVALID");
   return db.$transaction(async (tx) => {
+    await assertActorCan(input.requestedById, "wallet.adjust.request", tx);
     const wallet = await lockWallet(tx, input.userId);
     const adjustment = await tx.walletAdjustment.create({
       data: {
@@ -272,6 +275,7 @@ export async function approveAdjustment(id: string, approverId: string, note?: s
     if (adj.requestedById === approverId) {
       throw new AdjustmentError("Penyetuju harus orang yang berbeda dari pengaju", "SAME_PERSON");
     }
+    await assertActorCan(approverId, "wallet.adjust.approve", tx);
     let posted;
     try {
       posted = await postToWallet(tx, {
@@ -326,6 +330,7 @@ export async function rejectAdjustment(id: string, deciderId: string, note: stri
   return db.$transaction(async (tx) => {
     const adj = await tx.walletAdjustment.findUnique({ where: { id } });
     if (!adj) throw new AdjustmentError("Adjustment tidak ditemukan", "NOT_FOUND");
+    await assertActorCan(deciderId, "wallet.adjust.approve", tx);
     if (adj.requestedById === deciderId) {
       throw new AdjustmentError(
         "Pengaju tidak bisa memutuskan permintaannya sendiri; gunakan Batalkan",

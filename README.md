@@ -40,15 +40,19 @@ diaktifkan di `/admin/security` sebelum fitur admin lain bisa dibuka.
 
 ## Perintah
 
-| Perintah                 | Fungsi                                                              |
-| ------------------------ | ------------------------------------------------------------------- |
-| `pnpm lint`              | ESLint                                                              |
-| `pnpm typecheck`         | Generate Prisma client + route types, lalu `tsc --noEmit`           |
-| `pnpm test`              | Unit test (Vitest)                                                  |
-| `pnpm build`             | Build produksi                                                      |
-| `pnpm db:migrate:deploy` | Terapkan migrasi (dijalankan juga oleh `vercel-build`)              |
-| `pnpm db:drift`          | Gagal jika database ≠ `schema.prisma` (dipakai CI)                  |
-| `pnpm keys:generate`     | Buat `AUTH_SECRET`, `ENCRYPTION_KEYS`, `HASH_PEPPER`, `CRON_SECRET` |
+| Perintah                    | Fungsi                                                              |
+| --------------------------- | ------------------------------------------------------------------- |
+| `pnpm lint`                 | ESLint                                                              |
+| `pnpm typecheck`            | Generate Prisma client + route types, lalu `tsc --noEmit`           |
+| `pnpm test`                 | Unit test (Vitest)                                                  |
+| `pnpm build`                | Build produksi                                                      |
+| `pnpm db:migrate:deploy`    | Terapkan migrasi (dijalankan juga oleh `vercel-build`)              |
+| `pnpm db:drift`             | Gagal jika database ≠ `schema.prisma` (dipakai CI)                  |
+| `pnpm keys:generate`        | Buat `AUTH_SECRET`, `ENCRYPTION_KEYS`, `HASH_PEPPER`, `CRON_SECRET` |
+| `pnpm test:integration`     | Integration test dengan Postgres (`TEST_DATABASE_URL`)              |
+| `pnpm e2e:seed`, `pnpm e2e` | E2E Playwright (database kosong termigrasi, lihat Phase 8)          |
+| `pnpm ops:reconcile`        | Cocokkan semua saldo dengan ledger (exit 1 bila selisih)            |
+| `pnpm ops:preflight`        | Cek kesiapan production (env, legal, 2FA, migrasi, ledger)          |
 
 ## Struktur
 
@@ -80,6 +84,10 @@ public/brand/              Logo resmi dari design system Kedai Digi
   Ganti password atau "keluar dari semua perangkat" membatalkan semua sesi.
 - **Lockout** 15 menit setelah 5 login gagal per akun (PRD §19.1); batas per IP dibuat lebih longgar (20)
   agar pelanggan di balik CGNAT operator seluler tidak ikut terkunci.
+- **Cloudflare Turnstile** di registrasi, lupa password, dan login setelah 2× gagal (per akun/IP, 15 menit).
+  Aktif bila `NEXT_PUBLIC_TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` terpasang; verifikasi gagal tertutup.
+- **Operasi uang** (adjustment, kredit manual deposit, buka data pesanan oleh staf) memeriksa role pelaku
+  langsung dari database di lapisan library, bukan hanya di Server Action.
 - **Password** Argon2id. Token verifikasi/reset hanya disimpan sebagai HMAC dan sekali pakai.
 - **Enkripsi** `encryptSecret(plaintext, context)`: AES-256-GCM, IV acak, AAD per record, rotasi kunci
   lewat `ENCRYPTION_KEYS`.
@@ -157,6 +165,21 @@ diganti/ditambah gateway lain tanpa mengubah alur deposit.
   dengan 10 contoh draft yang bisa diimpor.
 - **Env opsional**: `NEXT_PUBLIC_GA_MEASUREMENT_ID` (GA4, hanya production; CSP ikut dibuka otomatis,
   tidak melacak halaman privat) dan `GOOGLE_SITE_VERIFICATION` (meta tag Search Console).
+
+## Testing & deployment (Phase 8)
+
+- **Skenario wajib PRD §27** satu per satu di `tests/integration/prd-scenarios.test.ts` (skenario 6 direct pay
+  menunggu fiturnya dibangun; skenario 10 restore lewat `docs/ops/restore-drill.md`).
+- **E2E** (`tests/e2e`, Playwright): publik/SEO/header, registrasi, deposit QRIS tiruan → checkout → buka data,
+  supplier menolak → refund, tiket, IDOR, permission SUPPORT, admin 2FA, mobile tanpa scroll horizontal.
+  Lokal: database kosong termigrasi + env development dengan `HSTOCKPLUS_BASE_URL=http://127.0.0.1:4555/api/v2`,
+  lalu `pnpm e2e:seed && pnpm build && pnpm e2e` (HStockPlus tiruan dijalankan otomatis).
+- **Load test** k6 di `tests/load` (katalog, webhook, checkout), dijalankan manual lewat workflow
+  _Load test (k6)_ terhadap staging/preview.
+- **CI**: lint, typecheck, unit, build, migrasi + drift + integration, E2E, `pnpm audit --prod`.
+- **Dokumen**: `docs/deploy/production.md` (runbook & rollback), `docs/qa/uat-checklist.md` (§26),
+  `docs/qa/kepatuhan.md` (§20), `docs/qa/keamanan.md` (pentest), `docs/ops/restore-drill.md`.
+- **Cookie consent**: GA4 hanya dimuat setelah pengunjung menekan "Izinkan" (PRD §20).
 
 ## Database & migrasi
 

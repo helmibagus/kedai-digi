@@ -16,6 +16,7 @@ import { consumeAuthToken, issueAuthToken } from "@/lib/auth/tokens";
 import { sendVerificationEmail } from "@/lib/auth/verification";
 import { emailSchema, isDisposableEmail, safeCallbackPath } from "@/lib/auth/validation";
 import { getLogger } from "@/lib/observability/logger";
+import { loginNeedsChallenge, TURNSTILE_FIELD, verifyTurnstile } from "@/lib/security/turnstile";
 
 const log = getLogger({ module: "auth-actions" });
 
@@ -32,8 +33,10 @@ const emailKey = (email: string) => hmac(`rl:${email}`, env().HASH_PEPPER);
 // ─── Login ─────────────────────────────────────────────────────
 
 export type LoginState = {
-  error?: LoginErrorCode | "unknown";
+  error?: LoginErrorCode | "unknown" | "challenge";
   step: "password" | "totp";
+  /** Wajib Turnstile pada percobaan berikutnya (setelah beberapa kali gagal). */
+  challenge?: boolean;
 };
 
 export async function loginAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
@@ -43,6 +46,14 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   const password = String(formData.get("password") ?? "");
   const code = String(formData.get("code") ?? "").trim() || undefined;
   const callbackUrl = safeCallbackPath(formData.get("callbackUrl"));
+  const ip = await clientIp();
+
+  // Setelah beberapa kali gagal, setiap percobaan (termasuk langkah 2FA) wajib lolos Turnstile.
+  if (await loginNeedsChallenge(email, ip)) {
+    if (!(await verifyTurnstile(formData.get(TURNSTILE_FIELD), ip, "login"))) {
+      return { error: "challenge", step: code ? "totp" : "password", challenge: true };
+    }
+  }
 
   try {
     await signIn("credentials", { email, password, code, redirect: false });
@@ -50,7 +61,8 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     if (error instanceof CredentialsSignin) {
       const errCode = error.code as LoginErrorCode;
       const step = errCode === "totp_required" || errCode === "totp_invalid" ? "totp" : "password";
-      return { error: errCode === "totp_required" ? undefined : errCode, step };
+      const challenge = await loginNeedsChallenge(email, ip);
+      return { error: errCode === "totp_required" ? undefined : errCode, step, challenge };
     }
     if (error instanceof AuthError) {
       log.error({ type: error.type }, "login gagal (AuthError)");
@@ -106,6 +118,11 @@ export async function registerAction(_prev: RegisterState, formData: FormData): 
   }
 
   const ip = await clientIp();
+  if (!(await verifyTurnstile(formData.get(TURNSTILE_FIELD), ip, "register"))) {
+    return {
+      formError: "Verifikasi keamanan belum lolos. Selesaikan verifikasi di atas tombol, lalu coba lagi.",
+    };
+  }
   if (!(await hit(`register:ip:${ip}`, RATE_LIMITS.registerPerIp)).ok) {
     return { formError: "Terlalu banyak pendaftaran dari jaringan ini. Coba lagi dalam 1 jam." };
   }
@@ -158,6 +175,9 @@ export async function forgotPasswordAction(
   const parsed = emailSchema.safeParse(formData.get("email"));
   if (!parsed.success) return { error: "Format email belum benar." };
   const email = parsed.data;
+  if (!(await verifyTurnstile(formData.get(TURNSTILE_FIELD), await clientIp(), "forgot"))) {
+    return { error: "Verifikasi keamanan belum lolos. Selesaikan verifikasi, lalu kirim lagi." };
+  }
 
   if ((await hit(`forgot:${emailKey(email)}`, RATE_LIMITS.forgotPasswordPerEmail)).ok) {
     const user = await db.user.findUnique({ where: { email } });

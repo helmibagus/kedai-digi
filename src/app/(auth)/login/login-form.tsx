@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useActionState, useState } from "react";
 import { Field } from "@/components/forms/field";
 import { Alert } from "@/components/ui/alert";
+import { Turnstile } from "@/components/forms/turnstile";
 import { Button } from "@/components/ui/button";
 import { loginAction, resendVerificationAction, type LoginState } from "../actions";
 
@@ -15,6 +16,7 @@ const ERROR_MESSAGES: Record<NonNullable<LoginState["error"]>, string> = {
   email_not_verified: "Email kamu belum diverifikasi. Cek inbox atau kirim ulang link verifikasi.",
   totp_required: "Masukkan kode 2FA dari aplikasi authenticator.",
   totp_invalid: "Kode 2FA salah atau sudah dipakai. Masukkan kode terbaru dari aplikasi authenticator.",
+  challenge: "Selesaikan verifikasi keamanan di atas tombol, lalu coba lagi.",
   unknown: "Ada gangguan saat masuk. Coba lagi sebentar lagi.",
 };
 
@@ -79,6 +81,7 @@ export function LoginForm() {
             required
           />
         ) : null}
+        {state.challenge ? <Turnstile action="login" resetKey={state} /> : null}
         <Button type="submit" disabled={pending} aria-busy={pending}>
           {pending ? "Memproses…" : state.step === "totp" ? "Verifikasi & masuk" : "Masuk"}
         </Button>

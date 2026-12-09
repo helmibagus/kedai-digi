@@ -46,7 +46,9 @@ async function WalletContent({ searchParams }: Pick<PageProps<"/dashboard/wallet
       <section className="flex flex-col gap-4 rounded-lg bg-primary p-6 text-primary-foreground sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-label font-normal opacity-85">Saldo tersedia</p>
-          <p className="text-display font-bold tabular-nums">{formatRupiah(view.wallet?.balance ?? 0n)}</p>
+          <p className="text-display font-bold tabular-nums" data-testid="wallet-balance">
+            {formatRupiah(view.wallet?.balance ?? 0n)}
+          </p>
           <p className="mt-1 max-w-md text-caption opacity-85">
             Saldo hanya bisa dipakai untuk belanja di Kedai Digi dan tidak dapat dicairkan, kecuali lewat
             refund sesuai Kebijakan Refund.
